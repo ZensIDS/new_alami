@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **Tahap 1–5 sudah dikerjakan (belum diuji di server); Tahap 6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1–6 sudah dikerjakan (belum diuji di server/HP).** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -158,36 +158,31 @@ Path:
 
 Dikerjakan terakhir karena form penjualan berubah di Tahap 3.
 
-- [ ] Uji manifest, instalasi, dan cache (ukuran ikon dan splash sudah sesuai)
-- [ ] Semua yang berkaitan dengan sales bisa offline (motoris dan canvas): penjualan, pembayaran, retur, serta data toko/customer
-- [ ] Tiap proses punya alur simpan, antre, sinkron, gagal, coba lagi
-- [ ] Approval dan laporan tetap online
-- [ ] Sesi habis (401/419) atau server error (5xx) saat sinkron: data tetap antre, jangan langsung ditandai gagal
-- [ ] Daftar data antre dan gagal: bisa dilihat, diperbaiki, atau dihapus satu per satu (sekarang hanya coba ulang atau hapus semua yang gagal)
-- [ ] **Prioritas:** buat identitas user (hash 64 karakter) dan pasang di `layouts/master.blade.php`: meta `offline-user-scope`, cookie `alami_pwa_user`, pesan `set-user-cache` ke service worker
-- [ ] **Prioritas:** simpan lebih dulu (warm cache) halaman form sales, pembayaran, retur, dan toko setelah login
-- [ ] Ganti pesan "halaman belum tersedia offline" (sekarang berbahasa Belanda) dengan halaman berbahasa Indonesia
-- [ ] Pastikan `public/img/logo.png` ada; jika tidak, pemasangan service worker gagal
-- [ ] Data referensi (produk, stok, harga, pembeli) tersedia saat offline
-- [ ] Cegah data dobel dan stok minus saat sinkron
-- [ ] Amankan cache saat logout atau ganti user
+- [ ] Uji manifest, instalasi, dan cache (ukuran ikon dan splash sudah sesuai) — perlu di HP/server
+- [x] Semua yang berkaitan dengan sales bisa offline (motoris dan canvas): penjualan, pembayaran, retur, serta data toko/customer
+  - Semua form POST/PUT/DELETE dan AJAX jQuery masuk antrean; halaman form dan daftarnya disimpan di cache (lihat warm cache)
+- [x] Tiap proses punya alur simpan, antre, sinkron, gagal, coba lagi (status: Menunggu, Mengirim, Gagal; tombol "Coba lagi" per item)
+- [x] Approval dan laporan tetap online (refund approve/reject, owner-approve, publish/destroy pembelian, verifikasi request order, dan semua `laporan/export/pdf/download/import` dikecualikan dari antrean dan cache)
+- [x] Sesi habis (401/419) atau server error (5xx/408/429) saat sinkron: data tetap antre ("Menunggu"), pengiriman berhenti supaya urutan terjaga; hanya penolakan server (validasi, stok kurang, dll.) yang ditandai gagal. Berlaku di halaman dan di service worker
+- [x] Daftar data antre dan gagal: tombol "Lihat data" membuka daftar; tiap item bisa **Perbaiki** (edit isi field lalu antre ulang), **Coba lagi**, atau **Hapus** satu per satu. Item dengan lampiran file tidak bisa diedit field-nya (hapus lalu input ulang)
+- [x] **Prioritas:** identitas user (hash HMAC-SHA256 64 karakter, dari id user + APP_KEY) dipasang di `layouts/master.blade.php`: meta `offline-user-scope` dan `offline-warm-urls`; cookie `alami_pwa_user` dan pesan `set-user-cache` dikirim oleh `offline-queue.js`
+- [x] **Prioritas:** warm cache setelah login (lalu paling cepat tiap 30 menit): dashboard, penjualan cabang, form penjualan, retur (daftar + form), customer/toko (daftar, form, opsi), serta halaman detail/pembayaran/edit yang tertaut di halaman yang sedang dibuka (maks. 30). Aset CSS/JS halaman ikut disimpan
+- [x] Pesan "halaman belum tersedia offline" kini berbahasa Indonesia (halaman dengan tombol Coba lagi dan Ke Dashboard); permintaan data (XHR) mendapat JSON 503
+- [x] Pemasangan service worker tidak lagi gagal jika `public/img/logo.png` tidak ada (tiap file statis dicoba terpisah). Tetap sebaiknya file itu ada
+- [x] Data referensi (produk, stok, harga, pembeli): respons GET JSON/XHR disimpan per user setelah pernah dibuka online (mis. `customer-penjualan/options`); `penjualan/last-price` dan `old-debt` tersimpan setelah dipakai sekali online
+- [x] Cegah data dobel: tiap data antre memakai `offline_client_id`, server (`ReplayOfflineRequest`) hanya memproses sekali. Stok minus: validasi stok server tetap berlaku saat sinkron; jika stok tidak cukup, data ditandai Gagal dengan pesan dari server dan bisa diperbaiki/dihapus
+- [x] Amankan cache saat logout atau ganti user: logout menghapus cache user dan cookie; saat user lain aktif di perangkat yang sama, cache user lain dihapus oleh service worker
 - [ ] Uji di HP: mode pesawat, simpan, online lagi, cek data masuk
 
-Form lain ikut tertangkap secara otomatis oleh antrean, tetapi tiap alur sales tetap harus diuji.
+Catatan Tahap 6:
+- Versi cache dinaikkan ke `alami-admin-pwa-static-v7`; service worker baru aktif setelah halaman dimuat ulang/ditutup sekali.
+- Halaman yang belum pernah dibuka online dan tidak ada di daftar warm cache tidak bisa dibuka offline (misalnya nota penjualan lama yang tidak tertaut di halaman yang pernah dibuka).
+- Data referensi yang bergantung parameter (harga terakhir, hutang lama) hanya tersedia offline untuk kombinasi yang pernah dicek online.
+- Belum diuji di perangkat; urutan uji ada di butir "Uji di HP".
 
 Path:
 - `public/serviceworker.js`, `public/js/offline-queue.js`
-- `config/laravelpwa.php`
 - `resources/views/layouts/master.blade.php`
-- `resources/views/penjualan/partials/{warehouse-form,warehouse-form-script}.blade.php`
-- `resources/views/pembelians/create.blade.php`
-- `resources/views/picking-lists/pick.blade.php`
-- `resources/views/penjualan/pembayaran-edit.blade.php`
-- `resources/views/refunds/{create,edit}.blade.php`, `refunds/partials/*`
-- `resources/views/customer-penjualans/*`
-- `app/Http/Middleware/ReplayOfflineRequest.php`
-- `app/Models/OfflineSyncRequest.php`
-- `routes/web.php`
 
 ---
 
@@ -200,4 +195,4 @@ Path:
 
 ## Urutan pengerjaan
 
-Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah bisa dikerjakan.
+Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah dikerjakan; tersisa pengujian di server dan HP.

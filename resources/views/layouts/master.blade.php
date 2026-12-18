@@ -11,6 +11,24 @@
 
     <link rel="icon" href="{{ $companyLogo }}" type="image/png">
     @laravelPWA
+    @auth
+        @php
+            // Identitas offline: hash 64 karakter (hex) per user. Dipakai service worker untuk
+            // memisahkan cache antar user dan antrean offline antar akun.
+            $offlineUserScope = hash_hmac('sha256', 'alami-offline-user:'.auth()->id(), (string) config('app.key'));
+            $offlineWarmUrls = [];
+            foreach ([
+                'dashboard', 'penjualan.branch-index', 'penjualan.create', 'refund.index', 'refund.create',
+                'customer-penjualan.index', 'customer-penjualan.create', 'customer-penjualan.options',
+            ] as $offlineRouteName) {
+                if (\Illuminate\Support\Facades\Route::has($offlineRouteName)) {
+                    $offlineWarmUrls[] = route($offlineRouteName, [], false);
+                }
+            }
+        @endphp
+        <meta name="offline-user-scope" content="{{ $offlineUserScope }}">
+        <meta name="offline-warm-urls" content="{{ json_encode($offlineWarmUrls) }}">
+    @endauth
 
     <!-- Bootstrap 3.3.5 -->
     <link rel="stylesheet" href="{{ asset('assets/adminlte/bootstrap/css/bootstrap.min.css') }}">

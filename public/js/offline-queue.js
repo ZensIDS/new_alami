@@ -172,6 +172,11 @@
                 discardButton.disabled = false;
             }
 
+            var queueButton = document.getElementById('offline-queue-button');
+            if (queueButton) {
+                queueButton.style.display = pending || failed ? '' : 'none';
+            }
+
             if (indicator) {
                 indicator.style.display = offline || pending || failed ? '' : 'none';
                 indicator.className = failed
@@ -272,7 +277,11 @@
         return !path
             || /(^|\/)(laporan|export|pdf|download|import)(\/|$)/i.test(path)
             || /^\/offline\/csrf-token$/.test(path)
-            || /^\/(logout|login|register|password|email|verification)(\/|$)/i.test(path);
+            || /^\/(logout|login|register|password|email|verification)(\/|$)/i.test(path)
+            // Approval tetap online.
+            || /^\/refund\/[^/]+\/(approve|reject)$/.test(path)
+            || /^\/pembelian\/[^/]+\/(publish|destroy|owner-approve)$/.test(path)
+            || /^\/request-orders\/[^/]+\/verify$/.test(path);
     }
 
     function isUnsafeMethod(method) {
@@ -754,8 +763,18 @@
                     }).catch(function (error) {
                         item.lastError = firstServerError(error);
 
-                        if (!error.status) {
+                        // Tidak ada koneksi, sesi habis (401/419), atau server error
+                        // (5xx/408/429): data tetap antre dan pengiriman dihentikan
+                        // supaya urutan data terjaga. Hanya penolakan server (mis.
+                        // validasi, stok kurang) yang ditandai gagal.
+                        if (isRetryableError(error)) {
                             item.status = 'pending';
+
+                            if (error.status === 401 || error.status === 419) {
+                                item.lastError = 'Sesi login berakhir. Login kembali agar data tersinkron.';
+                                notify('warning', item.lastError);
+                            }
+
                             return putRequest(item).then(function () { return false; });
                         }
 
@@ -771,6 +790,12 @@
             synchronizing = false;
             updateIndicator();
         });
+    }
+
+    function isRetryableError(error) {
+        var status = error && error.status;
+
+        return !status || status === 401 || status === 408 || status === 419 || status === 429 || status >= 500;
     }
 
     function retryFailed() {
@@ -913,6 +938,308 @@
         }
 
         document.cookie = 'alami_pwa_user=; Max-Age=0; path=/; SameSite=Lax';
+
+        // Setelah login berikutnya halaman harus disimpan ulang.
+        try {
+            if (scope) { window.localStorage.removeItem('alami-offline-warm-' + scope); }
+        } catch (error) { /* abaikan */ }
+    }
+
+    // ------------------------------------------------------------------
+    // Daftar antrean: lihat, perbaiki, coba lagi, atau hapus satu per satu.
+    // ------------------------------------------------------------------
+    var HIDDEN_FIELDS = ['_token', '_method', 'offline_client_id'];
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (char) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+        });
+    }
+
+    function statusLabel(item) {
+        if (item.status === 'failed') { return '<span class="label label-danger">Gagal</span>'; }
+        if (item.status === 'syncing') { return '<span class="label label-info">Mengirim</span>'; }
+
+        return '<span class="label label-warning">Menunggu</span>';
+    }
+
+    function formatTime(timestamp) {
+        try {
+            return new Date(timestamp).toLocaleString('id-ID');
+        } catch (error) {
+            return '';
+        }
+    }
+
+    // Ubah isi antrean menjadi daftar field yang bisa diedit (file tidak bisa diedit).
+    function editableFields(item) {
+        var fields = [];
+
+        if (isMultipartItem(item)) {
+            item.body.forEach(function (entry, index) {
+                if (entry && !entry.file && HIDDEN_FIELDS.indexOf(entry.key) === -1) {
+                    fields.push({ key: entry.key, value: entry.value, index: index });
+                }
+            });
+        } else if (item.bodyType === 'json') {
+            try {
+                var json = JSON.parse(item.body);
+                Object.keys(json).forEach(function (key) {
+                    if (HIDDEN_FIELDS.indexOf(key) === -1 && (json[key] === null || typeof json[key] !== 'object')) {
+                        fields.push({ key: key, value: json[key] });
+                    }
+                });
+            } catch (error) { /* tidak bisa diedit */ }
+        } else if (typeof item.body === 'string') {
+            var seen = {};
+            new URLSearchParams(item.body).forEach(function (value, key) {
+                if (HIDDEN_FIELDS.indexOf(key) === -1) {
+                    seen[key] = (seen[key] || 0) + 1;
+                    fields.push({ key: key, value: value, occurrence: seen[key] });
+                }
+            });
+        }
+
+        return fields;
+    }
+
+    function applyEdits(item, values) {
+        if (isMultipartItem(item)) {
+            values.forEach(function (change) {
+                item.body[change.field.index].value = change.value;
+            });
+        } else if (item.bodyType === 'json') {
+            var json = JSON.parse(item.body);
+            values.forEach(function (change) { json[change.field.key] = change.value; });
+            item.body = JSON.stringify(json);
+        } else {
+            var source = new URLSearchParams(item.body);
+            var counts = {};
+            var result = new URLSearchParams();
+            var byKey = {};
+            values.forEach(function (change) {
+                byKey[change.field.key + '#' + change.field.occurrence] = change.value;
+            });
+            source.forEach(function (value, key) {
+                counts[key] = (counts[key] || 0) + 1;
+                var token = key + '#' + counts[key];
+                result.append(key, Object.prototype.hasOwnProperty.call(byKey, token) ? byKey[token] : value);
+            });
+            item.body = result.toString();
+        }
+
+        item.status = 'pending';
+        item.lastError = null;
+    }
+
+    function closeQueueModal() {
+        var modal = document.getElementById('offline-queue-modal');
+        if (modal && modal.parentNode) {
+            modal.parentNode.removeChild(modal);
+        }
+    }
+
+    function openQueueModal(editId) {
+        closeQueueModal();
+
+        return allRequests().then(function (items) {
+            items = currentUserRequests(items).sort(function (a, b) { return a.createdAt - b.createdAt; });
+
+            var modal = document.createElement('div');
+            modal.id = 'offline-queue-modal';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.45);overflow:auto;padding:16px;';
+
+            var html = '<div style="background:#fff;max-width:760px;margin:20px auto;border-radius:4px;padding:16px;box-shadow:0 4px 18px rgba(0,0,0,.3);">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+                + '<h4 style="margin:0;">Data offline</h4>'
+                + '<button type="button" class="btn btn-default btn-sm" data-oq="close">Tutup</button></div>';
+
+            if (!items.length) {
+                html += '<p class="text-muted">Tidak ada data yang menunggu.</p>';
+            }
+
+            items.forEach(function (item) {
+                html += '<div style="border:1px solid #ddd;border-radius:3px;padding:10px;margin-bottom:8px;">'
+                    + '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">'
+                    + '<strong>' + escapeHtml(item.title || 'Perubahan data') + '</strong>' + statusLabel(item) + '</div>'
+                    + '<div class="text-muted" style="font-size:12px;">' + escapeHtml(formatTime(item.createdAt))
+                    + ' · ' + escapeHtml(item.method) + ' ' + escapeHtml(pathOf(item.url))
+                    + (item.attempts ? ' · percobaan ' + item.attempts : '') + '</div>';
+
+                if (item.lastError) {
+                    html += '<div class="text-danger" style="margin-top:4px;">' + escapeHtml(item.lastError) + '</div>';
+                }
+
+                if (editId === item.id) {
+                    var fields = editableFields(item);
+                    html += '<div data-oq-form="' + escapeHtml(item.id) + '" style="margin-top:8px;max-height:260px;overflow:auto;">';
+                    if (!fields.length) {
+                        html += '<p class="text-muted">Data ini tidak bisa diedit. Hapus lalu input ulang.</p>';
+                    }
+                    fields.forEach(function (field, index) {
+                        html += '<div class="form-group" style="margin-bottom:6px;"><label style="font-size:12px;margin:0;">'
+                            + escapeHtml(field.key) + '</label><input class="form-control input-sm" data-oq-field="' + index
+                            + '" value="' + escapeHtml(field.value) + '"></div>';
+                    });
+                    html += '</div><div style="margin-top:8px;">'
+                        + (fields.length ? '<button type="button" class="btn btn-primary btn-sm" data-oq="save" data-id="' + escapeHtml(item.id) + '">Simpan &amp; antre ulang</button> ' : '')
+                        + '<button type="button" class="btn btn-default btn-sm" data-oq="list">Batal</button></div>';
+                } else {
+                    html += '<div style="margin-top:8px;">'
+                        + (item.status === 'failed' ? '<button type="button" class="btn btn-default btn-sm" data-oq="retry" data-id="' + escapeHtml(item.id) + '">Coba lagi</button> ' : '')
+                        + '<button type="button" class="btn btn-default btn-sm" data-oq="edit" data-id="' + escapeHtml(item.id) + '">Perbaiki</button> '
+                        + '<button type="button" class="btn btn-danger btn-sm" data-oq="delete" data-id="' + escapeHtml(item.id) + '">Hapus</button></div>';
+                }
+
+                html += '</div>';
+            });
+
+            html += '</div>';
+            modal.innerHTML = html;
+            document.body.appendChild(modal);
+
+            modal.addEventListener('click', function (event) {
+                var target = event.target.closest ? event.target.closest('[data-oq]') : null;
+
+                if (event.target === modal) { closeQueueModal(); return; }
+                if (!target) { return; }
+
+                var action = target.getAttribute('data-oq');
+                var id = target.getAttribute('data-id');
+                var current = items.filter(function (entry) { return entry.id === id; })[0];
+
+                if (action === 'close') { closeQueueModal(); return; }
+                if (action === 'list') { openQueueModal(); return; }
+                if (action === 'edit') { openQueueModal(id); return; }
+
+                if (action === 'delete' && current) {
+                    if (!window.confirm('Hapus data offline ini? Data yang belum terkirim akan hilang.')) { return; }
+                    deleteRequest(id).then(function () { return updateIndicator(); }).then(function () { openQueueModal(); });
+                    return;
+                }
+
+                if (action === 'retry' && current) {
+                    current.status = 'pending';
+                    current.lastError = null;
+                    putRequest(current).then(registerBackgroundSync).then(syncQueue).then(function () { openQueueModal(); });
+                    return;
+                }
+
+                if (action === 'save' && current) {
+                    var fields = editableFields(current);
+                    var changes = [];
+                    Array.prototype.forEach.call(modal.querySelectorAll('[data-oq-field]'), function (input) {
+                        var field = fields[parseInt(input.getAttribute('data-oq-field'), 10)];
+                        if (field && input.value !== String(field.value)) {
+                            changes.push({ field: field, value: input.value });
+                        }
+                    });
+
+                    try {
+                        applyEdits(current, changes);
+                    } catch (error) {
+                        notify('error', 'Data tidak bisa diedit.');
+                        return;
+                    }
+
+                    putRequest(current).then(registerBackgroundSync).then(syncQueue).then(function () {
+                        notify('success', 'Data diperbarui dan diantre ulang.');
+                        openQueueModal();
+                    });
+                }
+            });
+        });
+    }
+
+    function installQueueButton() {
+        var indicator = document.getElementById('offline-sync-indicator');
+
+        if (!indicator || document.getElementById('offline-queue-button')) {
+            return;
+        }
+
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.id = 'offline-queue-button';
+        button.className = 'btn btn-xs btn-default';
+        button.style.cssText = 'display:none;margin-left:8px;';
+        button.textContent = 'Lihat data';
+        button.addEventListener('click', function () { openQueueModal(); });
+        indicator.appendChild(button);
+    }
+
+    // ------------------------------------------------------------------
+    // Identitas user, cookie, dan cache halaman offline (warm cache).
+    // ------------------------------------------------------------------
+    function validScope(scope) {
+        return typeof scope === 'string' && /^[a-f0-9]{64}$/.test(scope);
+    }
+
+    function warmUrlsFromPage() {
+        var urls = [];
+        var element = document.querySelector('meta[name="offline-warm-urls"]');
+
+        try {
+            urls = element ? JSON.parse(element.getAttribute('content') || '[]') : [];
+        } catch (error) {
+            urls = [];
+        }
+
+        // Halaman detail/pembayaran yang tertaut di halaman ini ikut disimpan,
+        // supaya bisa dibuka offline (dibatasi 30 tautan).
+        var extra = [];
+        Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (link) {
+            var path = pathOf(link.getAttribute('href'));
+
+            if (link.origin === window.location.origin
+                && /^\/(penjualan\/\d+(\/pembayaran\/edit)?|refund\/\d+|customer-penjualan\/[a-z]+\/\d+\/edit)$/.test(path)
+                && extra.indexOf(path) === -1 && extra.length < 30) {
+                extra.push(path);
+            }
+        });
+
+        return urls.concat(extra);
+    }
+
+    function activateUserCache() {
+        var scope = currentUserScope();
+
+        if (!validScope(scope) || !navigator.serviceWorker) {
+            return;
+        }
+
+        document.cookie = 'alami_pwa_user=' + encodeURIComponent(scope) + '; path=/; max-age=31536000; SameSite=Lax';
+
+        var warmKey = 'alami-offline-warm-' + scope;
+        var lastWarm = 0;
+        try { lastWarm = parseInt(window.localStorage.getItem(warmKey) || '0', 10); } catch (error) { lastWarm = 0; }
+
+        // Pertama kali setelah login, lalu paling cepat tiap 30 menit.
+        var shouldWarm = navigator.onLine && (Date.now() - lastWarm > 30 * 60 * 1000);
+        var message = { type: 'set-user-cache', key: scope };
+
+        if (shouldWarm) {
+            message.warmUrls = warmUrlsFromPage();
+        }
+
+        navigator.serviceWorker.ready.then(function (registration) {
+            var worker = registration.active || navigator.serviceWorker.controller;
+
+            if (!worker) { return; }
+
+            worker.postMessage(message);
+
+            if (shouldWarm) {
+                try { window.localStorage.setItem(warmKey, String(Date.now())); } catch (error) { /* abaikan */ }
+
+                // Aset (CSS/JS/gambar) halaman ini ikut disimpan untuk mode offline.
+                var assets = [];
+                Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"][href], script[src], link[rel="icon"][href]'), function (node) {
+                    assets.push(node.href || node.src);
+                });
+                worker.postMessage({ type: 'warm-static', urls: assets });
+            }
+        }).catch(function () { /* service worker tidak tersedia */ });
     }
 
     document.addEventListener('submit', function (event) {
@@ -974,6 +1301,8 @@
             });
         }
 
+        installQueueButton();
+        activateUserCache();
         installAjaxBridge();
         registerBackgroundSync();
         updateIndicator();
@@ -991,6 +1320,7 @@
         navigator.serviceWorker.addEventListener('message', function (event) {
             if (event.data && event.data.type === 'alami-offline-queue-changed') {
                 updateIndicator();
+                if (document.getElementById('offline-queue-modal') && !document.querySelector('#offline-queue-modal [data-oq-field]')) { openQueueModal(); }
             }
         });
     }

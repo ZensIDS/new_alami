@@ -1,4 +1,4 @@
-var staticCacheName = 'alami-admin-pwa-static-v6';
+var staticCacheName = 'alami-admin-pwa-static-v7';
 // Bump this when the cached HTML contract changes so stale forms cannot be
 // opened offline after a deployment.
 var userCachePrefix = 'alami-admin-pwa-user-v3-';
@@ -19,7 +19,13 @@ var backgroundSyncTag = 'alami-offline-sync';
 self.addEventListener('install', function (event) {
     event.waitUntil(
         caches.open(staticCacheName)
-            .then(function (cache) { return cache.addAll(filesToCache); })
+            .then(function (cache) {
+                // Satu file yang gagal diunduh (mis. logo belum ada) tidak boleh
+                // menggagalkan pemasangan service worker.
+                return Promise.all(filesToCache.map(function (file) {
+                    return cache.add(file).catch(function () { return null; });
+                }));
+            })
             .then(function () { return self.skipWaiting(); })
     );
 });
@@ -75,6 +81,14 @@ self.addEventListener('message', function (event) {
             // Cache selection still works for this worker lifetime if browser
             // storage is unavailable.
         });
+
+        // Ganti user di perangkat yang sama: cache halaman user lain dihapus
+        // supaya data user sebelumnya tidak bisa terbuka saat offline.
+        event.waitUntil(caches.keys().then(function (names) {
+            return Promise.all(names.filter(function (name) {
+                return name.indexOf(userCachePrefix) === 0 && name !== cacheName;
+            }).map(function (name) { return caches.delete(name); }));
+        }));
 
         event.waitUntil(persistPromise);
 
@@ -293,22 +307,27 @@ function queuedCsrfToken() {
                 payload = null;
             }
 
+            // Sesi habis / server bermasalah: data tetap antre, jangan ditandai gagal.
             if (response.redirected && new URL(response.url).pathname === '/login') {
-                var loginError = new Error('Sesi login tidak tersedia.');
-                loginError.retryable = false;
+                var loginError = new Error('Sesi login berakhir. Login kembali agar data tersinkron.');
+                loginError.retryable = true;
+                loginError.authRequired = true;
                 throw loginError;
             }
 
             if (!response.ok || !payload || !payload.token) {
-                var error = new Error('Sesi login tidak tersedia.');
-                error.retryable = false;
+                var error = new Error(response.status === 401 || response.status === 419 || response.status === 403
+                    ? 'Sesi login berakhir. Login kembali agar data tersinkron.'
+                    : 'Server belum bisa dihubungi.');
+                error.retryable = true;
+                error.authRequired = response.status === 401 || response.status === 419;
                 throw error;
             }
 
             return payload.token;
         });
     }).catch(function (error) {
-        if (error && error.retryable === false) {
+        if (error && typeof error.retryable === 'boolean') {
             throw error;
         }
 
@@ -393,13 +412,19 @@ function replayQueuedItem(item, token) {
                     ? payload.message
                     : 'Server menolak data offline.');
                 responseError.status = response.status;
-                responseError.retryable = response.status >= 500 || response.status === 408 || response.status === 429;
+                // 5xx, timeout, terlalu banyak permintaan, serta sesi habis/CSRF
+                // kedaluwarsa (401/419): data tetap antre dan dicoba lagi nanti.
+                responseError.retryable = response.status >= 500 || response.status === 408
+                    || response.status === 429 || response.status === 401 || response.status === 419;
+                if (response.status === 401 || response.status === 419) {
+                    responseError.message = 'Sesi login berakhir. Login kembali agar data tersinkron.';
+                }
                 throw responseError;
             }
 
             if (response.redirected && new URL(response.url).pathname === '/login') {
-                var loginError = new Error('Sesi login tidak tersedia.');
-                loginError.retryable = false;
+                var loginError = new Error('Sesi login berakhir. Login kembali agar data tersinkron.');
+                loginError.retryable = true;
                 throw loginError;
             }
 
@@ -418,7 +443,7 @@ function replayQueuedItem(item, token) {
             return payload;
         });
     }).catch(function (error) {
-        if (error && (error.retryable === false || error.status)) {
+        if (error && typeof error.retryable === 'boolean') {
             throw error;
         }
 
@@ -547,7 +572,8 @@ function isExcludedPath(pathname) {
         || /^\/offline\/csrf-token(?:\/|$)/.test(pathname)
         || /^\/(api|sanctum)(\/|$)/.test(pathname)
         || /^\/(logout|login|register|password|email|verification)(\/|$)/i.test(pathname)
-        || /^\/pembelian\/[^/]+\/(publish|destroy)$/.test(pathname)
+        || /^\/pembelian\/[^/]+\/(publish|destroy|owner-approve)$/.test(pathname)
+        || /^\/refund\/[^/]+\/(approve|reject)$/.test(pathname)
         || /^\/request-orders\/[^/]+\/verify$/.test(pathname);
 }
 
@@ -607,18 +633,37 @@ function matchUserCache(cacheName, request) {
 
 function offlineMissResponse(request) {
     var path = new URL(request.url).pathname;
+    var isPage = request.mode === 'navigate';
 
-    return new Response(
-        'Deze pagina is nog niet beschikbaar in de offline cache: ' + path,
-        {
+    if (!isPage) {
+        return new Response(JSON.stringify({ success: false, message: 'Data belum tersedia offline.' }), {
             status: 503,
-            statusText: 'Offline page not cached',
-            headers: {
-                'Content-Type': 'text/plain; charset=utf-8',
-                'Cache-Control': 'no-store'
-            }
-        }
-    );
+            statusText: 'Offline',
+            headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+        });
+    }
+
+    var html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + '<title>Halaman belum tersedia offline</title>'
+        + '<style>body{font-family:Arial,sans-serif;background:#f4f4f5;color:#333;margin:0;padding:24px;text-align:center}'
+        + '.box{max-width:420px;margin:12vh auto;background:#fff;border-radius:6px;padding:28px;box-shadow:0 1px 4px rgba(0,0,0,.15)}'
+        + 'h1{font-size:20px;margin:0 0 12px;color:#605ca8}p{line-height:1.5;margin:8px 0}'
+        + 'a,button{display:inline-block;margin:6px 4px 0;padding:8px 14px;border-radius:4px;border:1px solid #605ca8;'
+        + 'background:#605ca8;color:#fff;text-decoration:none;font-size:14px;cursor:pointer}'
+        + 'a.alt{background:#fff;color:#605ca8}</style></head><body><div class="box">'
+        + '<h1>Halaman belum tersedia offline</h1>'
+        + '<p>Anda sedang tidak terhubung ke internet dan halaman ini belum pernah dibuka sebelumnya.</p>'
+        + '<p>Buka halaman ini sekali saat online agar bisa dipakai offline. Data yang sudah Anda simpan tetap aman di perangkat.</p>'
+        + '<button type="button" onclick="location.reload()">Coba lagi</button>'
+        + '<a class="alt" href="/dashboard">Ke Dashboard</a>'
+        + '</div></body></html>';
+
+    return new Response(html, {
+        status: 503,
+        statusText: 'Offline page not cached',
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Offline-Path': path }
+    });
 }
 
 function networkFirst(request, cacheName) {

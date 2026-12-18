@@ -3,7 +3,7 @@
     $buyerName = $penjualan->customer?->name
         ?: ($penjualan->buyer_name ?: ($buyerEntity?->name ?? '-'));
     $buyerTypeLabel = match ($penjualan->buyer_type) {
-        'agent' => 'Agen',
+        'agent' => 'Agen / User',
         'canvas' => 'Canvas',
         'outlet' => 'Cabang',
         'toko' => 'Toko',

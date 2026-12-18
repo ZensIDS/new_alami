@@ -493,7 +493,7 @@ class RefundController extends Controller
         }
 
         return [
-            'agent' => 'Agen',
+            'agent' => 'Agen / User',
             'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Customer/Toko',
@@ -518,7 +518,7 @@ class RefundController extends Controller
         }
 
         return [
-            SalesReturnManager::SCOPE_WAREHOUSE_AFFILIATE => 'Retur Agen / Canvas',
+            SalesReturnManager::SCOPE_WAREHOUSE_AFFILIATE => 'Retur Agen / User / Canvas',
             SalesReturnManager::SCOPE_WAREHOUSE_BRANCH => 'Retur Cabang ke Gudang',
             SalesReturnManager::SCOPE_BRANCH_CUSTOMER => 'Retur Toko ke Cabang',
         ];

@@ -26,12 +26,12 @@
                 </div>
             @endif
 
-            {{-- Cabang and Sales intentionally come before Agen and Canvas. --}}
+            {{-- Cabang and Sales intentionally come before Agen / User and Canvas. --}}
             <div class="row">
                 @foreach([
                     'branch' => ['label' => 'Cabang', 'color' => 'yellow', 'icon' => 'fa-building'],
                     'sales' => ['label' => 'Sales', 'color' => 'purple', 'icon' => 'fa-user'],
-                    'agent' => ['label' => 'Agen', 'color' => 'green', 'icon' => 'fa-users'],
+                    'agent' => ['label' => 'Agen / User', 'color' => 'green', 'icon' => 'fa-users'],
                     'canvas' => ['label' => 'Canvas', 'color' => 'aqua', 'icon' => 'fa-truck'],
                 ] as $group => $meta)
                     @php
@@ -55,7 +55,7 @@
                 @foreach([
                     'branch' => 'Cabang',
                     'sales' => 'Sales',
-                    'agent' => 'Agen',
+                    'agent' => 'Agen / User',
                     'canvas' => 'Canvas',
                 ] as $group => $label)
                     <div class="col-md-6">

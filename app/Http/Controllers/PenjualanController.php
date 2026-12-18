@@ -108,7 +108,7 @@ class PenjualanController extends Controller
             'selectedBuyerType' => $filterState['buyerType'],
             'selectedBuyerId' => $filterState['buyerId'],
             'buyerTypeOptions' => [
-                'agent' => 'Agen',
+                'agent' => 'Agen / User',
                 'canvas' => 'Canvas',
                 'outlet' => 'Cabang',
                 'toko' => 'Toko',

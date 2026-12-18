@@ -84,7 +84,7 @@ class LaporanPenjualanPusatCabangExport
             ->setCreator(config('app.name', 'ALAMI'))
             ->setTitle('Laporan Penjualan Pusat dan Cabang')
             ->setSubject('Laporan penjualan multi-sheet')
-            ->setDescription('Laporan penjualan harian dengan tab produk, agen, jumlah penjualan, dan piutang.');
+            ->setDescription('Laporan penjualan harian dengan tab produk, agen / user, jumlah penjualan, dan piutang.');
 
         foreach ($data['products'] as &$productData) {
             $sheet = $workbook->createSheet();
@@ -95,7 +95,7 @@ class LaporanPenjualanPusatCabangExport
 
         if ($data['includeAgentSheet']) {
             $agentSheet = $workbook->createSheet();
-            $agentSheet->setTitle('AGEN');
+            $agentSheet->setTitle('AGEN USER');
             $this->writeAgentSheet($agentSheet, $data);
         }
 
@@ -549,7 +549,7 @@ class LaporanPenjualanPusatCabangExport
 
     private function makeSheetNames(Collection $products): array
     {
-        $used = ['AGEN' => true, 'JUMLAH PENJUALAN' => true, 'PIUTANG' => true];
+        $used = ['AGEN USER' => true, 'JUMLAH PENJUALAN' => true, 'PIUTANG' => true];
         $names = [];
         foreach ($products as $product) {
             $base = trim((string) ($product->name ?: $product->code ?: 'Produk '.$product->id));
@@ -714,7 +714,7 @@ class LaporanPenjualanPusatCabangExport
         $balanceColumn = $paymentColumn + 1;
         $lastColumn = Coordinate::stringFromColumnIndex($balanceColumn);
 
-        $sheet->setCellValue('A1', 'AGEN - RINGKASAN PENJUALAN '.$data['scopeLabel']);
+        $sheet->setCellValue('A1', 'AGEN / USER - RINGKASAN PENJUALAN '.$data['scopeLabel']);
         $sheet->mergeCells('A1:'.$lastColumn.'1');
         $sheet->setCellValue('A2', 'NO');
         $sheet->setCellValue('B2', 'TANGGAL');

@@ -70,7 +70,7 @@
                                 <div class="info-box bg-yellow">
                                     <span class="info-box-icon"><i class="fa fa-users"></i></span>
                                     <div class="info-box-content">
-                                        <span class="info-box-text">Agen / Canvas</span>
+                                        <span class="info-box-text">Agen / User / Canvas</span>
                                         <span class="info-box-number">Rp {{ number_format($summary['affiliateNominal'], 0, ',', '.') }}</span>
                                         <span class="progress-description">{{ $summary['affiliateCount'] }} retur affiliate</span>
                                     </div>

@@ -213,7 +213,7 @@ class Penjualan extends Model
     public function getBuyerTypeLabelAttribute(): string
     {
         return match ($this->buyer_type) {
-            'agent' => 'Agen',
+            'agent' => 'Agen / User',
             'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Customer/Toko',

@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **Tahap 1 sudah dikerjakan (belum diuji di server); Tahap 2–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1 dan 2 sudah dikerjakan (belum diuji di server); Tahap 3–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -44,8 +44,10 @@ Path:
 
 ## Tahap 2 — "Agen" menjadi "Agen / User"
 
-- [ ] Ganti label di menu, halaman master, form penjualan, retur, laporan, dashboard, nota, dan export
-- [ ] Nilai di database (`agent`) dan URL tetap
+- [x] Ganti label di menu, halaman master, form penjualan, retur, laporan, dashboard, nota, dan export
+  - Teks "Agen / Canvas" sementara menjadi "Agen / User / Canvas"; dihapus di Tahap 3
+  - Nama sheet Excel "AGEN" menjadi "AGEN USER" (Excel melarang tanda `/` di nama sheet)
+- [x] Nilai di database (`agent`) dan URL tetap
 
 Path:
 - `resources/views/layouts/sidebar.blade.php`

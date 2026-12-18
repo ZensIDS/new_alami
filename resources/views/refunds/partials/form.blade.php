@@ -68,7 +68,7 @@
                                         <label>Jenis Pembeli</label>
                                         <select class="form-control" name="buyer_type" id="buyer_type" required>
                                             <option value="">Pilih Jenis Pembeli</option>
-                                            <option value="agent" {{ $selectedBuyerType === 'agent' ? 'selected' : '' }}>Agen</option>
+                                            <option value="agent" {{ $selectedBuyerType === 'agent' ? 'selected' : '' }}>Agen / User</option>
                                             <option value="canvas" {{ $selectedBuyerType === 'canvas' ? 'selected' : '' }}>Canvas</option>
                                             <option value="outlet" {{ $selectedBuyerType === 'outlet' ? 'selected' : '' }}>Cabang</option>
                                         </select>
@@ -110,9 +110,9 @@
                             @else
                                 <div class="col-md-4 buyer-block buyer-agent" style="display:none">
                                     <div class="form-group">
-                                        <label>Agen</label>
+                                        <label>Agen / User</label>
                                         <select class="form-control select2 buyer-select" id="agent_buyer_id" data-buyer-type="agent" style="width:100%">
-                                            <option value="">Pilih Agen</option>
+                                            <option value="">Pilih Agen / User</option>
                                             @foreach ($agents as $agent)
                                                 <option value="{{ $agent->id }}" {{ $selectedBuyerType === 'agent' && $selectedBuyerId === (string) $agent->id ? 'selected' : '' }}>
                                                     {{ $agent->code ? $agent->code.' - ' : '' }}{{ $agent->name }}

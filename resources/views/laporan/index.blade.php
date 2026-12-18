@@ -234,7 +234,7 @@
             </div>
             <div class="box-body">
                 <p class="text-muted small" style="margin-top:0">
-                    Pilih jenis data yang ingin diexport. Tab produk akan mengikuti cabang, agen, canvas, atau sales yang dipilih.
+                    Pilih jenis data yang ingin diexport. Tab produk akan mengikuti cabang, agen / user, canvas, atau sales yang dipilih.
                 </p>
                 <form method="GET" action="{{ route('laporan.penjualan.pusat-cabang') }}" id="multi_sheet_report_form">
                     <div class="row">
@@ -263,7 +263,7 @@
                                         <label for="multi_report_filter_type">Jenis penjualan</label>
                                         <select name="filter_type" id="multi_report_filter_type" class="form-control">
                                             <option value="cabang">Cabang</option>
-                                            <option value="agen">Agen</option>
+                                            <option value="agen">Agen / User</option>
                                             <option value="canvas">Canvas</option>
                                         </select>
                                     </div>

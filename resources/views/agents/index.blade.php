@@ -1,12 +1,12 @@
 @extends('layouts.master')
 
-@section('title', 'Agen')
+@section('title', 'Agen / User')
 
 @section('container')
     <!-- Content Header (Page header) -->
     <section class="content-header">
         <h1>
-            Data Agen
+            Data Agen / User
         </h1>
     </section>
 

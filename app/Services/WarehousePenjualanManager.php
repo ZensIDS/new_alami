@@ -35,7 +35,7 @@ class WarehousePenjualanManager
         };
 
         $label = match ($buyerType) {
-            'agent' => 'Agen',
+            'agent' => 'Agen / User',
             'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Toko',

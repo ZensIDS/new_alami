@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title', 'Edit Agen')
+@section('title', 'Edit Agen / User')
 
 @section('container')
     <section class="content">
@@ -10,7 +10,7 @@
                 <!-- general form elements -->
                 <div class="box box-primary">
                     <div class="box-header with-border">
-                        <h3 class="box-title">Edit Agen</h3>
+                        <h3 class="box-title">Edit Agen / User</h3>
                     </div><!-- /.box-header -->
                     <!-- form start -->
                     <form action="{{ route('agents.update', $agents) }}" method="POST" enctype="multipart/form-data">
@@ -18,9 +18,9 @@
                         @csrf
                         <div class="box-body">
                             <div class="form-group">
-                                <label for="">Kode Agen</label>
+                                <label for="">Kode Agen / User</label>
                                 <input type="text" class="form-control" name="code" value="{{ old('code', $agents->code) }}"
-                                    placeholder="Masukkan Kode Agen">
+                                    placeholder="Masukkan Kode Agen / User">
                                 @error('code')
                                     <div class="invalid-feedback text-danger">
                                         {{ $message }}

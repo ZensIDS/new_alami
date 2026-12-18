@@ -242,7 +242,7 @@
             <a href="#"><i class="fa fa-trello"></i><span>Affiliate</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
                 <li class="{{ request()->is('agents*') ? 'active' : '' }}">
-                    <a href="{{ route('agents.index') }}"><i class="fa fa-user"></i><span>Agen</span></a>
+                    <a href="{{ route('agents.index') }}"><i class="fa fa-user"></i><span>Agen / User</span></a>
                 </li>
                 <li class="{{ request()->is('canvases*') ? 'active' : '' }}">
                     <a href="{{ route('canvases.index') }}"><i class="fa fa-users"></i><span>Canvas</span></a>

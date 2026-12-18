@@ -25,6 +25,7 @@
                                     <td>No</td>
                                     <td>Nama Kategori</td>
                                     <td>Deskripsi</td>
+                                    <td>Cabang</td>
                                     <td>Aksi</td>
                                 </tr>
                             </thead>
@@ -33,6 +34,7 @@
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $value->category->name }}</td>
                                     <td>{{ $value->desc }}</td>
+                                    <td>{{ $value->outlet?->name ?? 'Pusat' }}</td>
                                     <td>
                                         <a class="btn btn-warning"
                                             href="{{ route('pengeluaran.edit', $value->id) }}">Edit</a>

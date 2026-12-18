@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **Tahap 1–4 sudah dikerjakan (belum diuji di server); Tahap 5–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1–5 sudah dikerjakan (belum diuji di server); Tahap 6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -131,11 +131,16 @@ Path:
 
 ## Tahap 5 — Filter cabang di Buku Besar, Laba Rugi, Neraca
 
-- [ ] Dropdown: Semua (default, sama seperti sekarang), Pusat, tiap cabang (mengikuti Jurnal Umum yang sudah punya filter ini)
-- [ ] Filter berlaku juga untuk saldo awal, export Excel, pendapatan belum dibayar, dan pengeluaran yang belum tersinkron
-- [ ] Pengeluaran: pilihan cabang **manual** di form (kosong = Pusat), diteruskan ke jurnalnya
-- [ ] Pembelian gudang masuk Pusat
-- [ ] Uji: total semua lokasi = Pusat + seluruh cabang, dan neraca tiap cabang seimbang
+- [x] Dropdown: Semua (default, sama seperti sekarang), Pusat, tiap cabang (mengikuti Jurnal Umum yang sudah punya filter ini)
+- [x] Filter berlaku juga untuk saldo awal, export Excel, pendapatan belum dibayar, dan pengeluaran yang belum tersinkron
+- [x] Pengeluaran: pilihan cabang **manual** di form (kosong = Pusat), diteruskan ke jurnalnya
+- [x] Pembelian gudang masuk Pusat (sudah demikian: jurnal pembelian dibuat tanpa cabang)
+- [ ] Uji: total semua lokasi = Pusat + seluruh cabang, dan neraca tiap cabang seimbang (perlu dijalankan di server)
+
+Catatan Tahap 5:
+- Jalankan `php artisan migrate` (menambah `pengeluarans.outlet_id`). Pengeluaran lama otomatis tercatat sebagai Pusat.
+- Pengeluaran lama yang cabangnya diubah lewat Edit akan memperbarui jurnalnya; jurnal lama tanpa cabang tetap Pusat.
+- Export Laba Rugi di menu Laporan (`LaporanController::exportLabaRugi`) juga menerima parameter `location`.
 
 Path:
 - `app/Http/Controllers/FinancialReportController.php`
@@ -143,7 +148,7 @@ Path:
 - `app/Services/{FinancialReportService,AccountingService}.php`
 - `app/Exports/{GeneralLedgerExport,ProfitLossExport,BalanceSheetExport}.php`
 - `resources/views/accounting/reports/{ledger,profit-loss,balance-sheet}.blade.php`
-- `database/migrations/` (`pengeluarans.outlet_id`)
+- `database/migrations/2026_12_18_000002_add_outlet_id_to_pengeluarans_table.php` (baru)
 - `app/Models/Pengeluaran.php`
 - `app/Http/Controllers/PengeluaranController.php`
 - `app/Http/Requests/PengeluaranRequest.php`
@@ -195,4 +200,4 @@ Path:
 
 ## Urutan pengerjaan
 
-Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah bisa dikerjakan.
+Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah bisa dikerjakan.

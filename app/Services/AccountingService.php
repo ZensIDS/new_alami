@@ -280,7 +280,9 @@ class AccountingService
                 ['account_id' => $expenseAccount->id, 'debit' => $amount, 'credit' => 0],
                 ['account_id' => $cashAccount->id, 'debit' => 0, 'credit' => $amount],
             ],
-            'EXPENSE:'.$expense->id
+            'EXPENSE:'.$expense->id,
+            false,
+            $expense->outlet_id ? (int) $expense->outlet_id : null
         );
     }
 

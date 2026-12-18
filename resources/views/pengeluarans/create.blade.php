@@ -73,6 +73,24 @@
                                 @enderror
                             </div>
                             <div class="form-group">
+                                <label>Cabang</label>
+                                <select class="form-control select2" name="outlet_id" data-placeholder="Pusat" style="width: 100%;">
+                                    <option value="">Pusat</option>
+                                    @foreach ($branches as $branch)
+                                        <option value="{{ $branch->id }}"
+                                            {{ (string) old('outlet_id') == (string) $branch->id ? 'selected' : '' }}>
+                                            {{ $branch->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Kosongkan untuk pengeluaran Pusat.</small>
+                                @error('outlet_id')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            <div class="form-group">
                                 <label for="">Jumlah</label>
                                 <input type="number" class="form-control" name="jumlah" value="{{ old('jumlah') }}"
                                     placeholder="Masukkan Jumlah">

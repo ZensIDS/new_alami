@@ -17,9 +17,9 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
 {
     private array $report;
 
-    public function __construct(private readonly string $asOfDate)
+    public function __construct(private readonly string $asOfDate, private readonly string $location = 'all')
     {
-        $this->report = app(FinancialReportService::class)->balanceSheet($asOfDate);
+        $this->report = app(FinancialReportService::class)->balanceSheet($asOfDate, $location);
     }
 
     public function collection(): Collection

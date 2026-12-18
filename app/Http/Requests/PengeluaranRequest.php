@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PengeluaranRequest extends FormRequest
 {
@@ -20,6 +21,7 @@ class PengeluaranRequest extends FormRequest
             'desc' => 'required',
             'kas_id' => 'required',
             'jumlah' => 'required',
+            'outlet_id' => ['nullable', 'integer', Rule::exists('outlets', 'id')->where('jenis_outlet', 'branch')],
         ];
     }
 }

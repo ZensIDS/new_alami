@@ -17,9 +17,9 @@ class ProfitLossExport implements FromCollection, WithHeadings, WithMapping, Wit
 {
     private array $report;
 
-    public function __construct(private readonly string $startDate, private readonly string $endDate)
+    public function __construct(private readonly string $startDate, private readonly string $endDate, private readonly string $location = 'all')
     {
-        $this->report = app(FinancialReportService::class)->profitLoss($startDate, $endDate);
+        $this->report = app(FinancialReportService::class)->profitLoss($startDate, $endDate, $location);
     }
 
     public function collection(): Collection

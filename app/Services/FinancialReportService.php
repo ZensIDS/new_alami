@@ -35,13 +35,13 @@ class FinancialReportService
             ->withQueryString();
     }
 
-    public function ledger(int $accountId, ?string $startDate = null, ?string $endDate = null): array
+    public function ledger(int $accountId, ?string $startDate = null, ?string $endDate = null, string $location = 'all'): array
     {
         $account = Account::findOrFail($accountId);
         $details = JournalDetail::with('journal')
             ->where('account_id', $accountId)
-            ->whereHas('journal', function ($query) use ($startDate, $endDate) {
-                $query->excludeReturns()
+            ->whereHas('journal', function ($query) use ($startDate, $endDate, $location) {
+                $query->excludeReturns()->forLocation($location)
                     ->when($startDate, fn ($builder) => $builder->whereDate('transaction_date', '>=', $startDate))
                     ->when($endDate, fn ($builder) => $builder->whereDate('transaction_date', '<=', $endDate));
             })
@@ -52,7 +52,7 @@ class FinancialReportService
         $opening = 0;
         if ($startDate) {
             $openingDetails = JournalDetail::where('account_id', $accountId)
-                ->whereHas('journal', fn ($query) => $query->excludeReturns()->whereDate('transaction_date', '<', $startDate))
+                ->whereHas('journal', fn ($query) => $query->excludeReturns()->forLocation($location)->whereDate('transaction_date', '<', $startDate))
                 ->selectRaw('COALESCE(SUM(debit), 0) as debit_total, COALESCE(SUM(credit), 0) as credit_total')
                 ->first();
             $opening = $this->signedBalance($account, (float) $openingDetails->debit_total, (float) $openingDetails->credit_total);
@@ -77,9 +77,9 @@ class FinancialReportService
         return compact('account', 'opening', 'rows');
     }
 
-    public function ledgerPage(int $accountId, ?string $startDate = null, ?string $endDate = null, int $perPage = 25): LengthAwarePaginator
+    public function ledgerPage(int $accountId, ?string $startDate = null, ?string $endDate = null, int $perPage = 25, string $location = 'all'): LengthAwarePaginator
     {
-        $ledger = $this->ledger($accountId, $startDate, $endDate);
+        $ledger = $this->ledger($accountId, $startDate, $endDate, $location);
         $page = LengthAwarePaginator::resolveCurrentPage('page');
         $rows = $ledger['rows'];
 
@@ -92,15 +92,15 @@ class FinancialReportService
         );
     }
 
-    public function profitLoss(?string $startDate = null, ?string $endDate = null): array
+    public function profitLoss(?string $startDate = null, ?string $endDate = null, string $location = 'all'): array
     {
         $accounts = Account::posting()
             ->whereIn('type_code', AccountingService::PROFIT_LOSS_TYPES)
             ->orderBy('code')
             ->get();
-        $aggregates = $this->aggregates($accounts, $startDate, $endDate);
-        $unpaidSalesRevenue = $this->applyPaidSalesRevenue($aggregates, $accounts, $startDate, $endDate);
-        $this->includeUnsyncedExpenses($aggregates, $accounts, $startDate, $endDate);
+        $aggregates = $this->aggregates($accounts, $startDate, $endDate, $location);
+        $unpaidSalesRevenue = $this->applyPaidSalesRevenue($aggregates, $accounts, $startDate, $endDate, $location);
+        $this->includeUnsyncedExpenses($aggregates, $accounts, $startDate, $endDate, $location);
 
         $rows = $accounts->map(function (Account $account) use ($aggregates) {
             $aggregate = $aggregates->get($account->id, ['debit' => 0, 'credit' => 0]);
@@ -129,17 +129,18 @@ class FinancialReportService
             'unpaid_sales_revenue' => $unpaidSalesRevenue,
             'start_date' => $startDate,
             'end_date' => $endDate,
+            'location' => $location,
         ];
     }
 
-    public function balanceSheet(string $asOfDate): array
+    public function balanceSheet(string $asOfDate, string $location = 'all'): array
     {
         $accounts = Account::posting()
             ->whereIn('type_code', AccountingService::BALANCE_SHEET_TYPES)
             ->orderBy('code')
             ->get();
-        $aggregates = $this->aggregates($accounts, null, $asOfDate);
-        $profitLoss = $this->profitLoss(null, $asOfDate);
+        $aggregates = $this->aggregates($accounts, null, $asOfDate, $location);
+        $profitLoss = $this->profitLoss(null, $asOfDate, $location);
         $unpaidSalesRevenue = $profitLoss['unpaid_sales_revenue'];
         $rows = $accounts->map(function (Account $account) use ($aggregates) {
             $aggregate = $aggregates->get($account->id, ['debit' => 0, 'credit' => 0]);
@@ -176,13 +177,14 @@ class FinancialReportService
             'total_liabilities' => round((float) $liabilities->sum('balance'), 2),
             'total_equity' => round((float) $equity->sum('balance') + $profitLoss['net_income'], 2),
             'as_of_date' => $asOfDate,
+            'location' => $location,
         ];
     }
 
-    public function accountBalances(?string $asOfDate = null): Collection
+    public function accountBalances(?string $asOfDate = null, string $location = 'all'): Collection
     {
         $accounts = Account::posting()->orderBy('code')->get();
-        $aggregates = $this->aggregates($accounts, null, $asOfDate);
+        $aggregates = $this->aggregates($accounts, null, $asOfDate, $location);
 
         return $accounts->map(function (Account $account) use ($aggregates) {
             $aggregate = $aggregates->get($account->id, ['debit' => 0, 'credit' => 0]);
@@ -194,15 +196,15 @@ class FinancialReportService
         });
     }
 
-    private function aggregates(Collection $accounts, ?string $startDate, ?string $endDate): Collection
+    private function aggregates(Collection $accounts, ?string $startDate, ?string $endDate, string $location = 'all'): Collection
     {
         if ($accounts->isEmpty()) {
             return collect();
         }
 
         return JournalDetail::whereIn('account_id', $accounts->pluck('id'))
-            ->whereHas('journal', function ($query) use ($startDate, $endDate) {
-                $query->excludeReturns()
+            ->whereHas('journal', function ($query) use ($startDate, $endDate, $location) {
+                $query->excludeReturns()->forLocation($location)
                     ->when($startDate, fn ($builder) => $builder->whereDate('transaction_date', '>=', $startDate))
                     ->when($endDate, fn ($builder) => $builder->whereDate('transaction_date', '<=', $endDate));
             })
@@ -215,7 +217,7 @@ class FinancialReportService
             ]]);
     }
 
-    private function applyPaidSalesRevenue(Collection $aggregates, Collection $accounts, ?string $startDate, ?string $endDate): float
+    private function applyPaidSalesRevenue(Collection $aggregates, Collection $accounts, ?string $startDate, ?string $endDate, string $location = 'all'): float
     {
         $revenueAccountIds = $accounts
             ->whereIn('type_code', ['REVE', 'OINC'])
@@ -229,7 +231,7 @@ class FinancialReportService
 
         $unpaidSalesRevenue = 0;
 
-        $salesJournals = Journal::excludeReturns()
+        $salesJournals = Journal::excludeReturns()->forLocation($location)
             ->where('ref_type', 'SALES')
             ->when($startDate, fn ($query) => $query->whereDate('transaction_date', '>=', $startDate))
             ->when($endDate, fn ($query) => $query->whereDate('transaction_date', '<=', $endDate))
@@ -269,9 +271,10 @@ class FinancialReportService
         return round(max(0, $unpaidSalesRevenue), 2);
     }
 
-    private function includeUnsyncedExpenses(Collection $aggregates, Collection $accounts, ?string $startDate, ?string $endDate): void
+    private function includeUnsyncedExpenses(Collection $aggregates, Collection $accounts, ?string $startDate, ?string $endDate, string $location = 'all'): void
     {
         $expenses = Pengeluaran::with('category')
+            ->forLocation($location)
             ->when($startDate, fn ($query) => $query->whereDate('tanggal', '>=', $startDate))
             ->when($endDate, fn ($query) => $query->whereDate('tanggal', '<=', $endDate))
             ->whereNotExists(fn ($query) => $query->selectRaw('1')

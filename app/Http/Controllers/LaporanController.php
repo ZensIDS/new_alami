@@ -616,8 +616,10 @@ class LaporanController extends Controller
     {
         $start = $request->input('date_from', now()->startOfMonth()->toDateString());
         $end = $request->input('date_to', now()->toDateString());
+        $branchIds = \App\Models\Outlet::branches()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $request->validate(['location' => ['nullable', \Illuminate\Validation\Rule::in(array_merge(['pusat', 'all'], $branchIds))]]);
 
-        return Excel::download(new ProfitLossExport($start, $end), 'laporan-laba-rugi.xlsx');
+        return Excel::download(new ProfitLossExport($start, $end, $request->input('location') ?: 'all'), 'laporan-laba-rugi.xlsx');
     }
 
     public function exportReturSupplier(Request $request)

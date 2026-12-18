@@ -17,9 +17,9 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithMapping, 
 {
     private array $report;
 
-    public function __construct(private readonly int $accountId, private readonly ?string $startDate = null, private readonly ?string $endDate = null)
+    public function __construct(private readonly int $accountId, private readonly ?string $startDate = null, private readonly ?string $endDate = null, private readonly string $location = 'all')
     {
-        $this->report = app(FinancialReportService::class)->ledger($accountId, $startDate, $endDate);
+        $this->report = app(FinancialReportService::class)->ledger($accountId, $startDate, $endDate, $location);
     }
 
     public function collection(): Collection

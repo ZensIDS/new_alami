@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PengeluaranRequest;
 use App\Models\Category;
 use App\Models\Kas;
+use App\Models\Outlet;
 use App\Models\Pengeluaran;
 use App\Services\AccountingService;
 
@@ -13,13 +14,14 @@ class PengeluaranController extends Controller
     public function index()
     {
         return view('pengeluarans.index', [
-            'pengeluarans' => Pengeluaran::get(),
+            'pengeluarans' => Pengeluaran::with(['category', 'outlet'])->get(),
         ]);
     }
 
     public function create()
     {
         return view('pengeluarans.create', [
+            'branches' => Outlet::branches()->orderBy('name')->get(),
             'kas' => Kas::get(),
             'categories' => Category::where('type', 'pengeluaran')->get(),
         ]);
@@ -28,6 +30,7 @@ class PengeluaranController extends Controller
     public function store(PengeluaranRequest $request)
     {
         $data = $request->validated();
+        $data['outlet_id'] = $data['outlet_id'] ?? null;
         $pengeluaran = Pengeluaran::create($data);
         $kas = Kas::find($data['kas_id']);
         $kas->nominal -= $data['jumlah'];
@@ -46,6 +49,7 @@ class PengeluaranController extends Controller
     {
         return view('pengeluarans.edit', [
             'pengeluaran' => $pengeluaran,
+            'branches' => Outlet::branches()->orderBy('name')->get(),
             'kas' => Kas::get(),
             'categories' => Category::where('type', 'pengeluaran')->get(),
         ]);
@@ -54,6 +58,7 @@ class PengeluaranController extends Controller
     public function update(PengeluaranRequest $request, Pengeluaran $pengeluaran)
     {
         $data = $request->validated();
+        $data['outlet_id'] = $data['outlet_id'] ?? null;
 
         $pengeluaran->update($data);
         app(AccountingService::class)->syncExpense($pengeluaran->fresh('category'));

@@ -42,28 +42,34 @@ class FinancialReportController extends Controller
     public function ledger(Request $request)
     {
         $accounts = Account::active()->posting()->orderBy('code')->get();
+        $branches = Outlet::branches()->orderBy('name')->get();
+        $location = $this->journalLocation($request, $branches->pluck('id')->all());
         $accountId = $request->filled('account_id') ? $request->integer('account_id') : null;
-        $ledger = $accountId ? $this->reports->ledger($accountId, $request->date_from, $request->date_to) : null;
-        $ledgerPage = $accountId ? $this->reports->ledgerPage($accountId, $request->date_from, $request->date_to) : null;
+        $ledger = $accountId ? $this->reports->ledger($accountId, $request->date_from, $request->date_to, $location) : null;
+        $ledgerPage = $accountId ? $this->reports->ledgerPage($accountId, $request->date_from, $request->date_to, 25, $location) : null;
 
-        return view('accounting.reports.ledger', compact('accounts', 'ledger', 'ledgerPage'));
+        return view('accounting.reports.ledger', compact('accounts', 'ledger', 'ledgerPage', 'branches', 'location'));
     }
 
     public function profitLoss(Request $request)
     {
         $start = $request->input('date_from', now()->startOfMonth()->toDateString());
         $end = $request->input('date_to', now()->toDateString());
-        $report = $this->reports->profitLoss($start, $end);
+        $branches = Outlet::branches()->orderBy('name')->get();
+        $location = $this->journalLocation($request, $branches->pluck('id')->all());
+        $report = $this->reports->profitLoss($start, $end, $location);
 
-        return view('accounting.reports.profit-loss', compact('report'));
+        return view('accounting.reports.profit-loss', compact('report', 'branches', 'location'));
     }
 
     public function balanceSheet(Request $request)
     {
         $asOf = $request->input('as_of_date', now()->toDateString());
-        $report = $this->reports->balanceSheet($asOf);
+        $branches = Outlet::branches()->orderBy('name')->get();
+        $location = $this->journalLocation($request, $branches->pluck('id')->all());
+        $report = $this->reports->balanceSheet($asOf, $location);
 
-        return view('accounting.reports.balance-sheet', compact('report'));
+        return view('accounting.reports.balance-sheet', compact('report', 'branches', 'location'));
     }
 
     public function sync()
@@ -94,7 +100,7 @@ class FinancialReportController extends Controller
                 ->with('toast_error', 'Pilih akun buku besar terlebih dahulu sebelum mencetak.');
         }
 
-        return Excel::download(new GeneralLedgerExport($request->integer('account_id'), $request->date_from, $request->date_to), 'buku-besar.xlsx');
+        return Excel::download(new GeneralLedgerExport($request->integer('account_id'), $request->date_from, $request->date_to, $this->journalLocation($request, Outlet::branches()->pluck('id')->all())), 'buku-besar.xlsx');
     }
 
     public function exportProfitLoss(Request $request)
@@ -102,11 +108,11 @@ class FinancialReportController extends Controller
         $start = $request->input('date_from', now()->startOfMonth()->toDateString());
         $end = $request->input('date_to', now()->toDateString());
 
-        return Excel::download(new ProfitLossExport($start, $end), 'laporan-laba-rugi.xlsx');
+        return Excel::download(new ProfitLossExport($start, $end, $this->journalLocation($request, Outlet::branches()->pluck('id')->all())), 'laporan-laba-rugi.xlsx');
     }
 
     public function exportBalanceSheet(Request $request)
     {
-        return Excel::download(new BalanceSheetExport($request->input('as_of_date', now()->toDateString())), 'laporan-neraca.xlsx');
+        return Excel::download(new BalanceSheetExport($request->input('as_of_date', now()->toDateString()), $this->journalLocation($request, Outlet::branches()->pluck('id')->all())), 'laporan-neraca.xlsx');
     }
 }

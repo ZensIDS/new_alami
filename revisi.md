@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **Tahap 1, 2, dan 3 sudah dikerjakan (belum diuji di server); Tahap 4–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1–4 sudah dikerjakan (belum diuji di server); Tahap 5–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -110,13 +110,18 @@ Path:
 
 ## Tahap 4 — Dashboard
 
-- [ ] Pertahankan piutang kumulatif (sudah sesuai)
-- [ ] Filter cabang (default: semua cabang)
-- [ ] Filter daterange untuk penjualan, pembayaran, dan grafik (default: bulan berjalan)
-- [ ] Piutang: posisi **sampai tanggal akhir filter**, termasuk tagihan dari sebelum tanggal awal
+- [x] Pertahankan piutang kumulatif (sudah sesuai)
+- [x] Filter cabang (default: semua cabang)
+- [x] Filter daterange untuk penjualan, pembayaran, dan grafik (default: bulan berjalan)
+  - Grafik per hari untuk rentang sampai 62 hari, selebihnya per bulan
+  - Kartu menampilkan juga "Pembayaran Diterima Periode"
+  - Produk terlaris (trend) ikut filter cabang dan tanggal
+- [x] Piutang: posisi **sampai tanggal akhir filter**, termasuk tagihan dari sebelum tanggal awal (pembayaran dihitung dari riwayat pembayaran sampai tanggal akhir)
 - [x] Kartu Canvas menjadi Sales Canvas, kartu Sales menjadi Sales Motoris (dikerjakan di Tahap 3; dikelompokkan dari `salesmans.type`)
-- [ ] Saat cabang dipilih, Agen (dan penjualan gudang ke Toko) bernilai 0; hanya tampil di "Semua"
-- [ ] Batasi user cabang hanya pada cabangnya
+- [x] Saat cabang dipilih, Agen (dan penjualan gudang ke Toko) bernilai 0; hanya tampil di "Semua"
+- [x] Batasi user cabang hanya pada cabangnya (dipaksa di server; dropdown cabang terkunci)
+
+Catatan Tahap 4: perhitungan dikerjakan di `DashboardController`; `Penjualan.php` dan `PenjualanBalanceService.php` tidak perlu diubah.
 
 Path:
 - `app/Http/Controllers/DashboardController.php`

@@ -26,6 +26,43 @@
                 </div>
             @endif
 
+            {{-- Filter dashboard: cabang (default semua) dan rentang tanggal (default bulan berjalan). --}}
+            <div class="box box-default">
+                <div class="box-body">
+                    <form method="GET" action="{{ route('dashboard') }}" class="form-inline" id="dashboard-filter-form">
+                        <div class="form-group" style="margin-right:10px">
+                            <label for="dashboardOutlet"><i class="fa fa-building"></i> Cabang</label>
+                            <select name="outlet_id" id="dashboardOutlet" class="form-control input-sm" {{ $dashboardFilters['branch_locked'] ? 'disabled' : '' }}>
+                                @if (! $dashboardFilters['branch_locked'])
+                                    <option value="">Semua Cabang</option>
+                                @endif
+                                @foreach ($branchOptions as $branchOption)
+                                    @if (! $dashboardFilters['branch_locked'] || (int) $dashboardFilters['outlet_id'] === (int) $branchOption->id)
+                                        <option value="{{ $branchOption->id }}" {{ (int) $dashboardFilters['outlet_id'] === (int) $branchOption->id ? 'selected' : '' }}>{{ $branchOption->name }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-right:10px">
+                            <label for="dashboardDateFrom"><i class="fa fa-calendar"></i> Tanggal</label>
+                            <input type="date" name="date_from" id="dashboardDateFrom" class="form-control input-sm" value="{{ $dashboardFilters['date_from'] }}" required>
+                            <span>s/d</span>
+                            <input type="date" name="date_to" id="dashboardDateTo" class="form-control input-sm" value="{{ $dashboardFilters['date_to'] }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="fa fa-filter"></i> Terapkan</button>
+                        <a href="{{ route('dashboard') }}" class="btn btn-sm btn-default">Bulan Ini</a>
+                    </form>
+                    @if ($dashboardFilters['outlet_id'])
+                        <p class="text-muted" style="margin:8px 0 0">
+                            Cabang dipilih: Agen / User hanya tampil pada pilihan "Semua Cabang", sehingga bernilai 0.
+                        </p>
+                    @endif
+                    <p class="text-muted" style="margin:8px 0 0">
+                        Piutang adalah posisi sampai {{ \Carbon\Carbon::parse($dashboardFilters['date_to'])->format('d/m/Y') }}, termasuk tagihan sebelum {{ \Carbon\Carbon::parse($dashboardFilters['date_from'])->format('d/m/Y') }}.
+                    </p>
+                </div>
+            </div>
+
             {{-- Cabang and Sales intentionally come before Agen / User and Sales Canvas. --}}
             <div class="row">
                 @foreach([
@@ -35,13 +72,14 @@
                     'canvas' => ['label' => 'Sales Canvas', 'color' => 'aqua', 'icon' => 'fa-truck'],
                 ] as $group => $meta)
                     @php
-                        $card = $distributionDashboard['cards'][$group] ?? ['sales' => 0, 'receivable' => 0];
+                        $card = $distributionDashboard['cards'][$group] ?? ['sales' => 0, 'payments' => 0, 'receivable' => 0];
                     @endphp
                     <div class="col-md-3 col-sm-6">
                         <div class="small-box bg-{{ $meta['color'] }}">
                             <div class="inner">
-                                <p>Total Penjualan Bulan Ini ({{ $meta['label'] }})</p>
+                                <p>Total Penjualan Periode ({{ $meta['label'] }})</p>
                                 <h3>Rp {{ number_format($card['sales'], 0, ',', '.') }}</h3>
+                                <p>Pembayaran Diterima Periode: Rp {{ number_format($card['payments'] ?? 0, 0, ',', '.') }}</p>
                                 <p>Total Piutang ({{ $meta['label'] }})</p>
                                 <h4>Rp {{ number_format($card['receivable'], 0, ',', '.') }}</h4>
                             </div>
@@ -70,7 +108,7 @@
             <div class="row">
                 <div class="col-xs-12">
                     <div class="box box-primary">
-                        <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-line-chart"></i> Trend Penjualan (Penjualan Terbanyak Semua Produk)</h3></div>
+                        <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-line-chart"></i> Trend Penjualan (Produk Terlaris pada Periode)</h3></div>
                         <div class="box-body"><div id="chartSalesTrend" style="min-height:300px"></div></div>
                     </div>
                 </div>

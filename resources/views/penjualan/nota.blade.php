@@ -4,7 +4,6 @@
         ?: ($penjualan->buyer_name ?: ($buyerEntity?->name ?? '-'));
     $buyerTypeLabel = match ($penjualan->buyer_type) {
         'agent' => 'Agen / User',
-        'canvas' => 'Canvas',
         'outlet' => 'Cabang',
         'toko' => 'Toko',
         default => 'Toko',

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Outlet;
 use App\Models\OwnerStock;
 use App\Models\Penjualan;
@@ -41,11 +40,12 @@ class WarehousePenjualanSeeder extends Seeder
             ->keyBy('code');
 
         $agent = Agent::where('code', 'AGN-001')->first();
-        $canvas = Canvas::where('code', 'CVS-001')->first();
+        $secondAgent = Agent::where('code', 'AGN-003')->first();
+        $thirdAgent = Agent::where('code', 'AGN-004')->first();
         $branch = Outlet::branches()->orderBy('id')->first();
         $shop = Outlet::shops()->orderBy('id')->first();
 
-        if (! $agent || ! $canvas || ! $branch || ! $shop || $products->count() < 4) {
+        if (! $agent || ! $secondAgent || ! $thirdAgent || ! $branch || ! $shop || $products->count() < 4) {
             return;
         }
 
@@ -79,14 +79,14 @@ class WarehousePenjualanSeeder extends Seeder
             ],
             [
                 'code' => '0002.'.$monthYear,
-                'buyer_type' => 'canvas',
-                'buyer_id' => $canvas->id,
+                'buyer_type' => 'agent',
+                'buyer_id' => $secondAgent->id,
                 'sale_date' => $demoBase->copy()->addDays(2)->toDateString(),
                 'payment_type' => 'cash',
                 'payment_status' => 'paid',
                 'due_date' => null,
                 'discount' => 0,
-                'notes' => 'Seeder penjualan canvas untuk cek flow cash.',
+                'notes' => 'Seeder penjualan agen / user untuk cek flow cash.',
                 'items' => [
                     [
                         'product_id' => $products['ALM-SLM-16']->id,
@@ -142,8 +142,8 @@ class WarehousePenjualanSeeder extends Seeder
             ],
             [
                 'code' => '0005.'.$monthYear,
-                'buyer_type' => 'canvas',
-                'buyer_id' => Canvas::where('code', 'CVS-002')->value('id'),
+                'buyer_type' => 'agent',
+                'buyer_id' => Agent::where('code', 'AGN-004')->value('id'),
                 'sale_date' => $demoBase->copy()->addDays(5)->toDateString(),
                 'payment_type' => 'termin',
                 'payment_status' => 'unpaid',
@@ -209,8 +209,8 @@ class WarehousePenjualanSeeder extends Seeder
             [
                 'sale_code' => '0005.'.$monthYear,
                 'return_code' => 'RTR-SEED-SALE-S00002-001',
-                'buyer_type' => 'canvas',
-                'buyer_id' => Canvas::where('code', 'CVS-002')->value('id'),
+                'buyer_type' => 'agent',
+                'buyer_id' => Agent::where('code', 'AGN-004')->value('id'),
                 'product_code' => 'ALM-SLM-16',
             ],
         ];

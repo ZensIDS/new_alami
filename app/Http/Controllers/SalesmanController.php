@@ -30,6 +30,7 @@ class SalesmanController extends Controller
     {
         return view('salesmans.create', [
             'outlets' => Outlet::branches()->orderBy('name')->get(),
+            'typeOptions' => Salesman::TYPE_OPTIONS,
         ]);
     }
 
@@ -37,7 +38,9 @@ class SalesmanController extends Controller
     {
         DB::transaction(function () use ($request) {
             $data = $request->validated();
-            $salesman = Salesman::create($this->salesmanAttributes($data));
+            $attributes = $this->salesmanAttributes($data);
+            $attributes['code'] = Salesman::generateCode((int) $data['outlet_id']);
+            $salesman = Salesman::create($attributes);
 
             $this->syncUserForSalesman($salesman, $data);
         });
@@ -57,6 +60,7 @@ class SalesmanController extends Controller
         return view('salesmans.edit', [
             'salesman' => $salesman,
             'outlets' => Outlet::branches()->orderBy('name')->get(),
+            'typeOptions' => Salesman::TYPE_OPTIONS,
         ]);
     }
 
@@ -64,7 +68,15 @@ class SalesmanController extends Controller
     {
         DB::transaction(function () use ($request, $salesman) {
             $data = $request->validated();
-            $salesman->update($this->salesmanAttributes($data));
+            $attributes = $this->salesmanAttributes($data);
+
+            // Kode tetap selama cabang sama (ganti jenis motoris/canvas tidak mengubah kode).
+            // Pindah cabang = nomor urut baru di cabang tujuan.
+            if (blank($salesman->code) || (int) $salesman->outlet_id !== (int) $data['outlet_id']) {
+                $attributes['code'] = Salesman::generateCode((int) $data['outlet_id']);
+            }
+
+            $salesman->update($attributes);
 
             $this->syncUserForSalesman($salesman->fresh(), $data);
         });
@@ -86,11 +98,11 @@ class SalesmanController extends Controller
     private function salesmanAttributes(array $data): array
     {
         return [
-            'code' => $data['code'] ?? null,
+            'type' => $data['type'],
             'name' => $data['name'],
             'alamat' => $data['alamat'],
             'no_telp' => $data['no_telp'],
-            'outlet_id' => $data['outlet_id'] ?? null,
+            'outlet_id' => $data['outlet_id'],
         ];
     }
 
@@ -101,7 +113,7 @@ class SalesmanController extends Controller
 
         if (! $user && empty($data['password'])) {
             throw ValidationException::withMessages([
-                'password' => 'Password wajib diisi untuk membuat akun login sales.',
+                'password' => 'Password wajib diisi untuk membuat akun login sales / canvas.',
             ]);
         }
 

@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **Tahap 1 dan 2 sudah dikerjakan (belum diuji di server); Tahap 3–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1, 2, dan 3 sudah dikerjakan (belum diuji di server); Tahap 4–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -45,7 +45,7 @@ Path:
 ## Tahap 2 — "Agen" menjadi "Agen / User"
 
 - [x] Ganti label di menu, halaman master, form penjualan, retur, laporan, dashboard, nota, dan export
-  - Teks "Agen / Canvas" sementara menjadi "Agen / User / Canvas"; dihapus di Tahap 3
+  - Teks "Agen / Canvas" sementara menjadi "Agen / User / Canvas"; sudah dibersihkan di Tahap 3 (menjadi "Agen / User")
   - Nama sheet Excel "AGEN" menjadi "AGEN USER" (Excel melarang tanda `/` di nama sheet)
 - [x] Nilai di database (`agent`) dan URL tetap
 
@@ -67,27 +67,32 @@ Path:
 **Keputusan:** canvas menjual dari stok cabang ke toko, sama persis dengan sales. Gudang tidak lagi menjual ke canvas. Field mengikuti sales (tanpa termin dan limit kredit).
 
 **3A. Database**
-- [ ] Tambah `salesmans.type` (`motoris` / `canvas`)
-- [ ] Tambah `outlets.kode_area`
-- [ ] Hapus tabel `canvases` lewat migration baru, beserta model, controller, request, dan view-nya
+- [x] Tambah `salesmans.type` (`motoris` / `canvas`)
+- [x] Tambah `outlets.kode_area` (+ `outlets.sales_sequence` untuk nomor urut kode sales yang tidak dipakai ulang)
+- [x] Hapus tabel `canvases` lewat migration baru, beserta model, controller, request, dan view-nya (migration: `2026_12_18_000001_merge_canvas_into_salesmans.php`)
 
 **3B. Master Sales dan kode**
-- [ ] Pilihan jenis Sales Motoris / Sales Canvas, cabang wajib diisi
-- [ ] Singkatan area dibuat **otomatis** dari nama cabang saat disimpan (3 huruf, unik, tanpa input manual)
+- [x] Pilihan jenis Sales Motoris / Sales Canvas, cabang wajib diisi
+- [x] Singkatan area dibuat **otomatis** dari nama cabang saat disimpan (3 huruf, unik, tanpa input manual)
   - Kata "Cabang"/"Branch" diabaikan
   - Kota umum memakai daftar singkatan lazim (Surabaya = `SBY`, Jakarta = `JKT`, Bandung = `BDG`, Malang = `MLG`)
   - Di luar daftar: satu kata = huruf pertama + konsonan berikutnya; beberapa kata = gabungan huruf awal, dilengkapi sampai 3 huruf
   - Jika bentrok, huruf terakhir diganti huruf lain sampai unik
   - Setelah dibuat, singkatan tidak berubah walau nama cabang diganti, agar kode sales tetap konsisten
-- [ ] Kode otomatis `SingkatanArea_001`: area = cabang, nomor urut gabungan motoris dan canvas per cabang, nomor yang sudah dihapus tidak dipakai ulang
-- [ ] Akun login canvas sama seperti sales
-- [ ] Hapus menu dan route Canvas
+- [x] Kode otomatis `SingkatanArea_001`: area = cabang, nomor urut gabungan motoris dan canvas per cabang, nomor yang sudah dihapus tidak dipakai ulang
+- [x] Akun login canvas sama seperti sales
+- [x] Hapus menu dan route Canvas
 
 **3C. Transaksi dan yang terkait**
-- [ ] Alur penjualan canvas disamakan dengan sales
-- [ ] Hapus pilihan pembeli "Canvas" di penjualan gudang
-- [ ] Sesuaikan retur, piutang lama, laporan, export, dashboard, template dokumen, seeder
-- [ ] Bersihkan `canvas` dari pilihan jenis pembeli
+- [x] Alur penjualan canvas disamakan dengan sales (sales canvas memakai alur penjualan cabang yang sama dengan motoris)
+- [x] Hapus pilihan pembeli "Canvas" di penjualan gudang
+- [x] Sesuaikan retur, piutang lama, laporan, export, dashboard, template dokumen, seeder
+- [x] Bersihkan `canvas` dari pilihan jenis pembeli
+
+Catatan Tahap 3:
+- Kode area otomatis memakai daftar singkatan lazim; nama lain mengikuti aturan di atas (mis. "Cabang ALAMI AREA JOGJA KOTA" menjadi `AAJ`).
+- Kode sales hanya dibuat ulang jika sales dipindah ke cabang lain; ganti jenis motoris/canvas tidak mengubah kode.
+- File yang harus dihapus ada di `HAPUS.txt` dalam zip Tahap 3.
 
 Path:
 - `database/migrations/` (migration baru)
@@ -109,7 +114,7 @@ Path:
 - [ ] Filter cabang (default: semua cabang)
 - [ ] Filter daterange untuk penjualan, pembayaran, dan grafik (default: bulan berjalan)
 - [ ] Piutang: posisi **sampai tanggal akhir filter**, termasuk tagihan dari sebelum tanggal awal
-- [ ] Kartu Canvas menjadi Sales Canvas, kartu Sales menjadi Sales Motoris
+- [x] Kartu Canvas menjadi Sales Canvas, kartu Sales menjadi Sales Motoris (dikerjakan di Tahap 3; dikelompokkan dari `salesmans.type`)
 - [ ] Saat cabang dipilih, Agen (dan penjualan gudang ke Toko) bernilai 0; hanya tampil di "Semua"
 - [ ] Batasi user cabang hanya pada cabangnya
 

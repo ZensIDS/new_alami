@@ -238,20 +238,17 @@
         @endif
 
         @if ($canSeeAffiliate)
-        <li class="treeview {{ request()->is('agents*') || request()->is('canvases*') || request()->is('outlet*') || request()->is('salesman*') ? 'active' : '' }}">
+        <li class="treeview {{ request()->is('agents*') || request()->is('outlet*') || request()->is('salesman*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-trello"></i><span>Affiliate</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
                 <li class="{{ request()->is('agents*') ? 'active' : '' }}">
                     <a href="{{ route('agents.index') }}"><i class="fa fa-user"></i><span>Agen / User</span></a>
                 </li>
-                <li class="{{ request()->is('canvases*') ? 'active' : '' }}">
-                    <a href="{{ route('canvases.index') }}"><i class="fa fa-users"></i><span>Canvas</span></a>
-                </li>
                 <li class="{{ request()->is('outlet*') ? 'active' : '' }}">
                     <a href="{{ route('outlet.index') }}"><i class="fa fa-building"></i><span>Cabang</span></a>
                 </li>
                 <li class="{{ request()->is('salesman*') ? 'active' : '' }}">
-                    <a href="{{ route('salesman.index') }}"><i class="fa fa-user-md"></i><span>Sales</span></a>
+                    <a href="{{ route('salesman.index') }}"><i class="fa fa-user-md"></i><span>Sales (Motoris / Canvas)</span></a>
                 </li>
             </ul>
         </li>

@@ -69,7 +69,6 @@
                                         <select class="form-control" name="buyer_type" id="buyer_type" required>
                                             <option value="">Pilih Jenis Pembeli</option>
                                             <option value="agent" {{ $selectedBuyerType === 'agent' ? 'selected' : '' }}>Agen / User</option>
-                                            <option value="canvas" {{ $selectedBuyerType === 'canvas' ? 'selected' : '' }}>Canvas</option>
                                             <option value="outlet" {{ $selectedBuyerType === 'outlet' ? 'selected' : '' }}>Cabang</option>
                                         </select>
                                         @error('buyer_type')
@@ -116,19 +115,6 @@
                                             @foreach ($agents as $agent)
                                                 <option value="{{ $agent->id }}" {{ $selectedBuyerType === 'agent' && $selectedBuyerId === (string) $agent->id ? 'selected' : '' }}>
                                                     {{ $agent->code ? $agent->code.' - ' : '' }}{{ $agent->name }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="col-md-4 buyer-block buyer-canvas" style="display:none">
-                                    <div class="form-group">
-                                        <label>Canvas</label>
-                                        <select class="form-control select2 buyer-select" id="canvas_buyer_id" data-buyer-type="canvas" style="width:100%">
-                                            <option value="">Pilih Canvas</option>
-                                            @foreach ($canvases as $canvas)
-                                                <option value="{{ $canvas->id }}" {{ $selectedBuyerType === 'canvas' && $selectedBuyerId === (string) $canvas->id ? 'selected' : '' }}>
-                                                    {{ $canvas->code ? $canvas->code.' - ' : '' }}{{ $canvas->name }}
                                                 </option>
                                             @endforeach
                                         </select>

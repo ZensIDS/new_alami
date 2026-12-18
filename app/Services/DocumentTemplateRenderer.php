@@ -162,7 +162,7 @@ class DocumentTemplateRenderer
     {
         $penjualan->loadMissing([
             'items.product', 'operator', 'salesman', 'paymentTransaction',
-            'customer', 'agent', 'canvasBuyer', 'outletBuyer', 'tokoBuyer', 'outlet',
+            'customer', 'agent', 'outletBuyer', 'tokoBuyer', 'outlet',
         ]);
         $context = $this->salesContext($penjualan);
 
@@ -173,7 +173,7 @@ class DocumentTemplateRenderer
     {
         $penjualan->loadMissing([
             'items.product', 'operator', 'salesman', 'paymentTransaction',
-            'customer', 'agent', 'canvasBuyer', 'outletBuyer', 'tokoBuyer', 'outlet',
+            'customer', 'agent', 'outletBuyer', 'tokoBuyer', 'outlet',
         ]);
         $context = $this->salesContext($penjualan);
 

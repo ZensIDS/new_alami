@@ -18,14 +18,25 @@
                         @csrf
                         <div class="box-body">
                             <div class="form-group">
-                                <label for="">Kode Salesman</label>
-                                <input type="text" class="form-control" name="code"
-                                    value="{{ old('code', $salesman->code) }}" placeholder="Masukkan Kode Salesman">
-                                @error('code')
-                                    <div class="invalid-feedback text-danger">
-                                        {{ $message }}
-                                    </div>
+                                <label for="">Jenis Sales</label>
+                                <select class="form-control select2" name="type" data-placeholder="Pilih Jenis Sales"
+                                    style="width: 100%;">
+                                    @foreach ($typeOptions as $typeValue => $typeLabel)
+                                        <option value="{{ $typeValue }}" {{ old('type', $salesman->type) === $typeValue ? 'selected' : '' }}>
+                                            {{ $typeLabel }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('type')
+                                <div class="invalid-feedback text-danger">
+                                    {{ $message }}
+                                </div>
                                 @enderror
+                            </div>
+                            <div class="form-group">
+                                <label for="">Kode Sales</label>
+                                <input type="text" class="form-control" value="{{ $salesman->code ?? '-' }}" disabled>
+                                <p class="help-block">Kode dibuat otomatis. Kode baru hanya dibuat jika sales dipindah ke cabang lain.</p>
                             </div>
                             <div class="form-group">
                                 <label for="">Nama Salesman</label>
@@ -69,9 +80,9 @@
                                 @enderror
                             </div>
                             <div class="form-group">
-                                <label for="">Cabang</label>
+                                <label for="">Cabang <span class="text-danger">*</span></label>
                                 <select class="form-control select2" name="outlet_id" data-placeholder="Pilih Cabang"
-                                    style="width: 100%;">
+                                    style="width: 100%;" required>
                                     <option value="" selected disabled>Pilih Cabang</option>
                                     @foreach ($outlets as $outlet)
                                         <option value="{{ $outlet->id }}"
@@ -104,7 +115,7 @@
                             </div>
                             <p class="text-muted">
                                 @if ($salesman->user)
-                                    Akun login sales sudah terhubung. Login memakai email atau nomor telp.
+                                    Akun login sudah terhubung. Login memakai email atau nomor telp.
                                 @else
                                     Salesman ini belum punya akun login. Isi password untuk membuat akun sales.
                                 @endif

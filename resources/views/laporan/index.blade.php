@@ -234,7 +234,7 @@
             </div>
             <div class="box-body">
                 <p class="text-muted small" style="margin-top:0">
-                    Pilih jenis data yang ingin diexport. Tab produk akan mengikuti cabang, agen / user, canvas, atau sales yang dipilih.
+                    Pilih jenis data yang ingin diexport. Tab produk akan mengikuti cabang, agen / user, atau sales (motoris dan canvas) yang dipilih.
                 </p>
                 <form method="GET" action="{{ route('laporan.penjualan.pusat-cabang') }}" id="multi_sheet_report_form">
                     <div class="row">
@@ -264,7 +264,6 @@
                                         <select name="filter_type" id="multi_report_filter_type" class="form-control">
                                             <option value="cabang">Cabang</option>
                                             <option value="agen">Agen / User</option>
-                                            <option value="canvas">Canvas</option>
                                         </select>
                                     </div>
                                     <div class="form-group">
@@ -292,7 +291,7 @@
                                     <div class="form-group">
                                         <label for="multi_report_salesman_id">Sales cabang</label>
                                         <select name="salesman_id" id="multi_report_salesman_id" class="form-control">
-                                            <option value="">Semua sales di cabang</option>
+                                            <option value="">Semua sales (motoris & canvas) di cabang</option>
                                         </select>
                                     </div>
                                     <button type="submit" name="scope" value="cabang" class="btn btn-info">
@@ -317,7 +316,7 @@
                                     <div class="form-group">
                                         <label for="multi_report_salesman_id">Sales cabang</label>
                                         <select name="salesman_id" id="multi_report_salesman_id" class="form-control">
-                                            <option value="">Semua sales di cabang</option>
+                                            <option value="">Semua sales (motoris & canvas) di cabang</option>
                                         </select>
                                     </div>
                                     <button type="submit" name="scope" value="cabang" class="btn btn-info">
@@ -427,8 +426,7 @@
         var salesmanSelect = document.getElementById('multi_report_salesman_id');
         var targetOptions = {
             cabang: @json($reportBranches->values()),
-            agen: @json($reportAgents->values()),
-            canvas: @json($reportCanvases->values())
+            agen: @json($reportAgents->values())
         };
         var salesmanOptions = @json($reportSalesmen->values());
         var currentSalesmanId = @json($reportCurrentSalesmanId);
@@ -453,7 +451,7 @@
         function fillSalesmen() {
             if (!salesmanSelect || !branchSelect) return;
             salesmanSelect.innerHTML = '';
-            appendOption(salesmanSelect, '', 'Semua sales di cabang');
+            appendOption(salesmanSelect, '', 'Semua sales (motoris & canvas) di cabang');
             var branchId = branchSelect.value;
             salesmanOptions
                 .filter(function (item) {
@@ -461,7 +459,8 @@
                         && (!currentSalesmanId || String(item.id) === String(currentSalesmanId));
                 })
                 .forEach(function (item) {
-                    appendOption(salesmanSelect, item.id, item.name);
+                    var typeLabel = item.type === 'canvas' ? ' (Canvas)' : ' (Motoris)';
+                    appendOption(salesmanSelect, item.id, item.name + typeLabel);
                 });
             if (currentSalesmanId) {
                 salesmanSelect.value = String(currentSalesmanId);

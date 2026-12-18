@@ -1,0 +1,8 @@
+File dan folder yang harus DIHAPUS dari proyek (sudah tidak dipakai setelah Canvas digabung ke Sales):
+
+app/Http/Controllers/CanvasController.php
+app/Http/Requests/CanvasRequest.php
+app/Models/Canvas.php
+resources/views/canvas/ (seluruh folder: index, create, edit)
+
+Setelah menimpa file, jalankan: php artisan migrate

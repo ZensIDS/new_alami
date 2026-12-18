@@ -90,11 +90,6 @@ class Penjualan extends Model
         return $this->belongsTo(Agent::class, 'buyer_id');
     }
 
-    public function canvasBuyer()
-    {
-        return $this->belongsTo(Canvas::class, 'buyer_id');
-    }
-
     public function outletBuyer()
     {
         return $this->belongsTo(Outlet::class, 'buyer_id')->withTrashed();
@@ -172,7 +167,6 @@ class Penjualan extends Model
     {
         return match ($this->buyer_type) {
             'agent' => $this->relationLoaded('agent') ? $this->agent : $this->agent()->first(),
-            'canvas' => $this->relationLoaded('canvasBuyer') ? $this->canvasBuyer : $this->canvasBuyer()->first(),
             'outlet' => $this->relationLoaded('outletBuyer') ? $this->outletBuyer : $this->outletBuyer()->first(),
             'toko' => $this->relationLoaded('tokoBuyer') ? $this->tokoBuyer : $this->tokoBuyer()->first(),
             default => null,
@@ -214,7 +208,6 @@ class Penjualan extends Model
     {
         return match ($this->buyer_type) {
             'agent' => 'Agen / User',
-            'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Customer/Toko',
             default => $this->customer_id ? 'Customer' : '-',

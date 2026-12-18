@@ -17,14 +17,24 @@
                     @csrf
                         <div class="box-body">
                         <div class="form-group">
-                            <label for="">Kode Salesman</label>
-                            <input type="text" class="form-control" name="code" value="{{ old('code') }}"
-                                placeholder="Masukkan Kode Salesman">
-                            @error('code')
+                            <label for="">Jenis Sales</label>
+                            <select class="form-control select2" name="type" data-placeholder="Pilih Jenis Sales"
+                                style="width: 100%;">
+                                @foreach ($typeOptions as $typeValue => $typeLabel)
+                                    <option value="{{ $typeValue }}" {{ old('type', 'motoris') === $typeValue ? 'selected' : '' }}>
+                                        {{ $typeLabel }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('type')
                             <div class="invalid-feedback text-danger">
                                 {{ $message }}
                             </div>
                             @enderror
+                        </div>
+                        <div class="form-group">
+                            <label for="">Kode Sales</label>
+                            <input type="text" class="form-control" value="Dibuat otomatis saat disimpan (SingkatanArea_001)" disabled>
                         </div>
                         <div class="form-group">
                             <label for="">Nama Salesman</label>
@@ -67,9 +77,9 @@
                             @enderror
                         </div>
                         <div class="form-group">
-                            <label for="">Cabang</label>
+                            <label for="">Cabang <span class="text-danger">*</span></label>
                             <select class="form-control select2" name="outlet_id" data-placeholder="Pilih Cabang"
-                                style="width: 100%;">
+                                style="width: 100%;" required>
                                 <option value="" selected disabled>Pilih Cabang</option>
                                 @foreach ($outlets as $outlet)
                                     <option value="{{ $outlet->id }}" {{ old('outlet_id') == $outlet->id ? 'selected' : '' }}>
@@ -100,7 +110,7 @@
                                 placeholder="Ulangi password">
                         </div>
                         <p class="text-muted">
-                            Akun login sales akan dibuat otomatis dengan role <strong>sales</strong>. Login bisa memakai
+                            Akun login sales motoris maupun sales canvas dibuat otomatis dengan role <strong>sales</strong>. Login bisa memakai
                             email atau nomor telp.
                         </p>
                     </div><!-- /.box-body -->

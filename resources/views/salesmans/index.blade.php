@@ -24,6 +24,7 @@
                                 <tr>
                                     <td>No</td>
                                     <td>Kode</td>
+                                    <td>Jenis</td>
                                     <td>Nama</td>
                                     <td>Cabang</td>
                                     <td>Login</td>
@@ -36,6 +37,7 @@
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $value->code ?? '-' }}</td>
+                                    <td>{{ $value->type_label }}</td>
                                     <td>{{ $value->name }}</td>
                                     <td>{{ $value->outlet?->name ?? '-' }}</td>
                                     <td>{{ $value->user?->email ?: ($value->user?->no_telp ?? '-') }}</td>

@@ -5,7 +5,6 @@ namespace App\Exports;
 use App\Models\OwnerStock;
 use App\Models\OwnerStockMovement;
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Outlet;
 use App\Models\Penjualan;
 use App\Models\Product;
@@ -272,7 +271,6 @@ class LaporanPenjualanPusatCabangExport
             'operator',
             'salesman' => fn ($query) => $query->withTrashed(),
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
         ]);
@@ -420,7 +418,6 @@ class LaporanPenjualanPusatCabangExport
         if ($this->scope === self::SCOPE_PUSAT && $this->warehouseBuyerType() !== null) {
             $query = match ($this->filterType) {
                 'agen' => Agent::query()->where('is_active', true),
-                'canvas' => Canvas::query()->where('is_active', true),
                 'cabang' => Outlet::branches(),
                 default => null,
             };
@@ -465,7 +462,6 @@ class LaporanPenjualanPusatCabangExport
     {
         return match ($this->filterType) {
             'agen' => 'agent',
-            'canvas' => 'canvas',
             'cabang' => 'outlet',
             default => null,
         };
@@ -473,7 +469,7 @@ class LaporanPenjualanPusatCabangExport
 
     private function normalizeFilterType(?string $filterType): ?string
     {
-        return in_array($filterType, ['cabang', 'agen', 'canvas'], true) ? $filterType : null;
+        return in_array($filterType, ['cabang', 'agen'], true) ? $filterType : null;
     }
 
     private function buildStockData(Collection $products, Collection $dates, array $qtyByDate): array

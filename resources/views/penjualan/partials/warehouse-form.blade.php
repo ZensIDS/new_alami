@@ -3,7 +3,6 @@
     $isBranchSaleMode = $saleMode === 'branch';
     $selectedBuyerType = old('buyer_type', $isBranchSaleMode ? 'toko' : $penjualan?->buyer_type);
     $selectedAgentId = old('agent_id', $selectedBuyerType === 'agent' ? $penjualan?->buyer_id : '');
-    $selectedCanvasId = old('canvas_id', $selectedBuyerType === 'canvas' ? $penjualan?->buyer_id : '');
     $selectedOutletId = old('outlet_target_id', in_array($selectedBuyerType, ['outlet', 'toko'], true) ? $penjualan?->buyer_id : '');
     $selectedShopId = old('toko_id', $selectedBuyerType === 'toko' && ! $isBranchSaleMode ? $penjualan?->buyer_id : '');
     $selectedPaymentType = old('payment_type', $penjualan?->payment_type ?? 'termin');
@@ -85,7 +84,6 @@
                                         <select class="form-control" name="buyer_type" id="buyer_type" required>
                                             <option value="">Pilih Jenis Pembeli</option>
                                             <option value="agent" {{ $selectedBuyerType === 'agent' ? 'selected' : '' }}>Agen / User</option>
-                                            <option value="canvas" {{ $selectedBuyerType === 'canvas' ? 'selected' : '' }}>Canvas</option>
                                             <option value="outlet" {{ $selectedBuyerType === 'outlet' ? 'selected' : '' }}>Cabang</option>
                                             <option value="toko" {{ $selectedBuyerType === 'toko' ? 'selected' : '' }}>Toko</option>
                                         </select>
@@ -132,24 +130,6 @@
                                         @endforeach
                                     </select>
                                     @error('agent_id')
-                                        <div class="text-danger">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="col-md-4 buyer-select buyer-canvas" style="display:none">
-                                <div class="form-group">
-                                    <label>Canvas</label>
-                                    <select class="form-control select2" id="canvas_id" name="canvas_id" style="width:100%">
-                                        <option value="">Pilih Canvas</option>
-                                        @foreach ($canvases as $canvas)
-                                            <option value="{{ $canvas->id }}"
-                                                {{ (string) $selectedCanvasId === (string) $canvas->id ? 'selected' : '' }}>
-                                                {{ $canvas->code ? $canvas->code.' - ' : '' }}{{ $canvas->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('canvas_id')
                                         <div class="text-danger">{{ $message }}</div>
                                     @enderror
                                 </div>

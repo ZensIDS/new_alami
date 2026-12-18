@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\CustomerPo;
 use App\Models\Kas;
 use App\Models\Outlet;
@@ -20,6 +19,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Support\ProductUnitConverter;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class CurrentDistributionFlowSeeder extends Seeder
@@ -66,6 +66,7 @@ class CurrentDistributionFlowSeeder extends Seeder
                     'no_telp' => '+628111000101',
                 ],
                 'sales' => ['Sales Jogja 1', 'Sales Jogja 2', 'Sales Jogja 3'],
+                'canvas' => ['Canvas Jogja 1', 'Canvas Jogja 2'],
             ],
             [
                 'name' => 'Cabang ALAMI AREA KULON PROGO',
@@ -78,6 +79,7 @@ class CurrentDistributionFlowSeeder extends Seeder
                     'no_telp' => '+628111000102',
                 ],
                 'sales' => ['Sales KP 1', 'Sales KP 2', 'Sales KP 3'],
+                'canvas' => ['Canvas KP 1'],
             ],
         ])->map(function (array $branch, int $index) {
             $outlet = Outlet::updateOrCreate(
@@ -112,8 +114,14 @@ class CurrentDistributionFlowSeeder extends Seeder
                 ['nominal' => 0]
             );
 
-            foreach ($branch['sales'] as $salesIndex => $salesName) {
-                $salesPhone = '+628111200'.str_pad((string) (($index * 3) + $salesIndex + 1), 3, '0', STR_PAD_LEFT);
+            // Sales motoris dan sales canvas sama-sama Salesman, dibedakan dari kolom type.
+            $salesPeople = array_merge(
+                array_map(fn ($name) => [$name, Salesman::TYPE_MOTORIS], $branch['sales']),
+                array_map(fn ($name) => [$name, Salesman::TYPE_CANVAS], $branch['canvas'] ?? [])
+            );
+
+            foreach ($salesPeople as $salesIndex => [$salesName, $salesType]) {
+                $salesPhone = '+628111200'.str_pad((string) (($index * 10) + $salesIndex + 1), 3, '0', STR_PAD_LEFT);
                 $salesEmail = strtolower(str_replace(' ', '-', $salesName)).'@alami.test';
                 $salesUser = User::updateOrCreate(
                     ['email' => $salesEmail],
@@ -129,16 +137,24 @@ class CurrentDistributionFlowSeeder extends Seeder
                     ]
                 );
 
-                Salesman::updateOrCreate(
-                    ['code' => sprintf('SLS-%02d-%02d', $index + 1, $salesIndex + 1)],
-                    [
-                        'name' => $salesName,
-                        'alamat' => $branch['alamat'],
-                        'no_telp' => $salesPhone,
-                        'outlet_id' => $outlet->id,
-                        'user_id' => $salesUser->id,
-                    ]
-                );
+                $salesman = Salesman::withTrashed()->where('user_id', $salesUser->id)->first();
+                $salesAttributes = [
+                    'type' => $salesType,
+                    'name' => $salesName,
+                    'alamat' => $branch['alamat'],
+                    'no_telp' => $salesPhone,
+                    'outlet_id' => $outlet->id,
+                    'user_id' => $salesUser->id,
+                ];
+
+                if ($salesman) {
+                    $salesman->update($salesAttributes);
+                } else {
+                    // Kode otomatis SingkatanArea_001, nomor urut gabungan motoris + canvas.
+                    DB::transaction(function () use ($outlet, $salesAttributes) {
+                        Salesman::create($salesAttributes + ['code' => Salesman::generateCode((int) $outlet->id)]);
+                    });
+                }
             }
 
             return $outlet;
@@ -211,21 +227,6 @@ class CurrentDistributionFlowSeeder extends Seeder
                 ['code' => $agent['code']],
                 array_merge($agent, [
                     'desc' => 'Agen distribusi langsung dari gudang utama',
-                    'is_active' => true,
-                ])
-            );
-        }
-
-        $canvases = [
-            ['code' => 'CVS-001', 'name' => 'Mobil 1 (Pak Handoyo)', 'alamat' => 'Pool Armada Gudang Utama', 'no_telp' => '+628121110001', 'termin_days' => 7, 'credit_limit' => 8000000],
-            ['code' => 'CVS-002', 'name' => 'Mobil 2 (Pak Budi)', 'alamat' => 'Pool Armada Gudang Utama', 'no_telp' => '+628121110002', 'termin_days' => 7, 'credit_limit' => 8000000],
-        ];
-
-        foreach ($canvases as $canvas) {
-            Canvas::updateOrCreate(
-                ['code' => $canvas['code']],
-                array_merge($canvas, [
-                    'desc' => 'Canvas penjualan lapangan menggunakan mobil',
                     'is_active' => true,
                 ])
             );

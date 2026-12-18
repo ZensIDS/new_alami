@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Models\Salesman;
 use Illuminate\Validation\Rule;
 
 class SalesmanRequest extends FormRequest
@@ -10,6 +11,16 @@ class SalesmanRequest extends FormRequest
     public function authorize()
     {
         return true;
+    }
+
+    public function messages()
+    {
+        return [
+            'type.required' => 'Jenis sales (Motoris / Canvas) wajib dipilih.',
+            'type.in' => 'Jenis sales tidak valid.',
+            'outlet_id.required' => 'Cabang wajib dipilih.',
+            'outlet_id.exists' => 'Cabang tidak valid.',
+        ];
     }
 
     public function rules()
@@ -26,8 +37,12 @@ class SalesmanRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'no_telp')->ignore($userId),
             ],
-            'code' => 'nullable|string|max:255',
-            'outlet_id' => 'nullable|exists:outlets,id',
+            // Kode dibuat otomatis (SingkatanArea_001), tidak diinput manual.
+            'type' => ['required', Rule::in(array_keys(Salesman::TYPE_OPTIONS))],
+            'outlet_id' => [
+                'required',
+                Rule::exists('outlets', 'id')->where('jenis_outlet', 'branch')->whereNull('deleted_at'),
+            ],
             'email' => [
                 'nullable',
                 'email',

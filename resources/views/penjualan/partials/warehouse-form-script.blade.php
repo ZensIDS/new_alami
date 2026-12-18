@@ -243,11 +243,9 @@
         var isBranchSale = $('#warehouse-sale-form').attr('data-branch-sale') === 'true';
         var buyerId = buyerType === 'agent'
             ? $('#agent_id').val()
-            : buyerType === 'canvas'
-                ? $('#canvas_id').val()
-                : buyerType === 'toko'
-                    ? (isBranchSale ? $('#outlet_target_id').val() : $('#toko_id').val())
-                    : $('#outlet_target_id').val();
+            : buyerType === 'toko'
+                ? (isBranchSale ? $('#outlet_target_id').val() : $('#toko_id').val())
+                : $('#outlet_target_id').val();
 
         return {
             buyer_type: buyerType,
@@ -707,12 +705,12 @@
         });
     });
 
-    $('#buyer_type, #agent_id, #canvas_id, #outlet_target_id, #toko_id').on('change', function() {
+    $('#buyer_type, #agent_id, #outlet_target_id, #toko_id').on('change', function() {
         if (this.id === 'buyer_type') {
             updateBuyerFields();
         }
 
-        if (this.id === 'buyer_type' || this.id === 'agent_id' || this.id === 'canvas_id' || this.id === 'outlet_target_id' || this.id === 'toko_id') {
+        if (this.id === 'buyer_type' || this.id === 'agent_id' || this.id === 'outlet_target_id' || this.id === 'toko_id') {
             $('#items-body tr').each(function() {
                 applySuggestedPrice($(this), false);
             });

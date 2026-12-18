@@ -5,7 +5,6 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AccountingAccountController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\BranchStockController;
-use App\Http\Controllers\CanvasController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CartUserController;
 use App\Http\Controllers\CategoryController;
@@ -330,7 +329,6 @@ Route::middleware(['role:po|finance|leader-cabang|admin-gudang|admin-cabang|staf
 
 Route::middleware(['role:superadmin|po'])->group(function () {
     Route::resource('/agents', AgentController::class);
-    Route::resource('/canvases', CanvasController::class);
     Route::resource('/branchs', BranchController::class);
 });
 

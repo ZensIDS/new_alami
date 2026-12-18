@@ -160,7 +160,7 @@
                                             <a class="btn btn-success btn-xs" href="{{ route('penjualan.pembayaran.edit', $penjualan) }}">
                                                 <i class="fa fa-credit-card"></i> Pembayaran
                                             </a>
-                                            @if (in_array($penjualan->buyer_type, ['agent', 'canvas'], true))
+                                            @if ($penjualan->buyer_type === 'agent')
                                                 <a class="btn btn-warning btn-xs" href="{{ route('laporan.penjualan.invoice', $penjualan) }}">
                                                     <i class="fa fa-file-excel-o"></i> Print Invoice
                                                 </a>

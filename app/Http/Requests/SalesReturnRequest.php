@@ -71,7 +71,7 @@ class SalesReturnRequest extends FormRequest
             ]),
             'buyer_type' => $isSales
                 ? 'required|in:toko'
-                : ($isAdminCabang ? 'required|in:toko,outlet' : 'required|in:agent,canvas,outlet'),
+                : ($isAdminCabang ? 'required|in:toko,outlet' : 'required|in:agent,outlet'),
             'buyer_id' => 'required|integer',
             'source_outlet_id' => $isBranchScoped ? 'required|exists:outlets,id' : 'nullable|exists:outlets,id',
             'notes' => 'nullable|string',

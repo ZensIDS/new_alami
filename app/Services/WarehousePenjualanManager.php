@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Outlet;
 use App\Models\OwnerStock;
 use App\Models\OwnerStockMovement;
@@ -29,14 +28,12 @@ class WarehousePenjualanManager
     {
         $model = match ($buyerType) {
             'agent' => Agent::findOrFail($buyerId),
-            'canvas' => Canvas::findOrFail($buyerId),
             'outlet' => Outlet::findOrFail($buyerId),
             'toko' => Outlet::shops()->findOrFail($buyerId),
         };
 
         $label = match ($buyerType) {
             'agent' => 'Agen / User',
-            'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Toko',
         };
@@ -128,7 +125,6 @@ class WarehousePenjualanManager
                 'items.product',
                 'items.allocations.stock',
                 'agent',
-                'canvasBuyer',
                 'outletBuyer',
                 'operator',
                 'paymentTransaction',

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SalesReturnRequest;
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Kas;
 use App\Models\Outlet;
 use App\Models\OwnerStock;
@@ -39,7 +38,6 @@ class RefundController extends Controller
             'sourceOutlet',
             'salesman',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
         ])->orderByDesc('tanggal')->orderByDesc('id');
@@ -113,7 +111,6 @@ class RefundController extends Controller
             'salesman',
             'refundItems.product',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
             'totalAdjustment',
@@ -400,7 +397,6 @@ class RefundController extends Controller
             'branchName' => $user?->outlet?->name,
             'branchReturnScopeOptions' => $this->returnScopeOptions(),
             'agents' => Agent::where('is_active', true)->orderBy('name')->get(),
-            'canvases' => Canvas::where('is_active', true)->orderBy('name')->get(),
             'branches' => Outlet::branches()->orderBy('name')->get(),
             'shops' => Outlet::shops()->orderBy('name')->get(),
             'products' => $products,
@@ -494,7 +490,6 @@ class RefundController extends Controller
 
         return [
             'agent' => 'Agen / User',
-            'canvas' => 'Canvas',
             'outlet' => 'Cabang',
             'toko' => 'Customer/Toko',
         ];
@@ -518,7 +513,7 @@ class RefundController extends Controller
         }
 
         return [
-            SalesReturnManager::SCOPE_WAREHOUSE_AFFILIATE => 'Retur Agen / User / Canvas',
+            SalesReturnManager::SCOPE_WAREHOUSE_AFFILIATE => 'Retur Agen / User',
             SalesReturnManager::SCOPE_WAREHOUSE_BRANCH => 'Retur Cabang ke Gudang',
             SalesReturnManager::SCOPE_BRANCH_CUSTOMER => 'Retur Toko ke Cabang',
         ];
@@ -534,7 +529,7 @@ class RefundController extends Controller
 
     private function refundableSale(int $penjualanId): Penjualan
     {
-        return Penjualan::with(['items.allocations', 'items.product', 'customer', 'agent', 'canvasBuyer', 'outletBuyer'])
+        return Penjualan::with(['items.allocations', 'items.product', 'customer', 'agent', 'outletBuyer'])
             ->findOrFail($penjualanId);
     }
 

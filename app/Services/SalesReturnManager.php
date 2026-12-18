@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Outlet;
 use App\Models\OwnerStock;
 use App\Models\OwnerStockMovement;
@@ -628,11 +627,10 @@ class SalesReturnManager
         ]);
     }
 
-    private function resolveBuyer(array $payload): Agent|Canvas|Outlet|null
+    private function resolveBuyer(array $payload): Agent|Outlet|null
     {
         return match ($payload['buyer_type']) {
             'agent' => Agent::find((int) $payload['buyer_id']),
-            'canvas' => Canvas::find((int) $payload['buyer_id']),
             'outlet', 'toko' => Outlet::find((int) $payload['buyer_id']),
             default => null,
         };

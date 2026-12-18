@@ -205,7 +205,7 @@
                         {{-- <a href="{{ route('refund.create', ['penjualan_id' => $penjualan->id]) }}" class="btn btn-danger"> --}}
                             {{-- <i class="fa fa-undo"></i> Retur --}}
                         {{-- </a> --}}
-                        @if (in_array($penjualan->buyer_type, ['agent', 'canvas'], true))
+                        @if ($penjualan->buyer_type === 'agent')
                         <a href="{{ route('laporan.penjualan.invoice', $penjualan) }}" class="btn btn-warning">
                             <i class="fa fa-file-excel-o"></i> Print Invoice
                         </a>

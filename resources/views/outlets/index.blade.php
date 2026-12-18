@@ -25,6 +25,7 @@
                                     <td>No</td>
                                     <td>Nama</td>
                                     <td>Jenis</td>
+                                    <td>Kode Area</td>
                                     <td>Alamat</td>
                                     <td>Deskripsi</td>
                                     <td>Aksi</td>
@@ -35,6 +36,7 @@
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $value->name }}</td>
                                     <td>{{ $value->jenis_outlet_label }}</td>
+                                    <td>{{ $value->kode_area ?: '-' }}</td>
                                     <td>{{ $value->alamat }}</td>
                                     <td>{{ $value->desc }}</td>
                                     <td>

@@ -35,7 +35,6 @@ use App\Exports\StockOpnameExport;
 use App\Models\DeliveryOrder;
 use App\Models\Account;
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Journal;
 use App\Models\Outlet;
 use App\Models\Pembelian;
@@ -81,11 +80,10 @@ class LaporanController extends Controller
             'outlets' => Outlet::get(),
             'reportBranches' => Outlet::branches()->orderBy('name')->get(['id', 'name']),
             'reportAgents' => Agent::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'reportCanvases' => Canvas::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'reportSalesmen' => Salesman::withTrashed()
                 ->whereNotNull('outlet_id')
                 ->orderBy('name')
-                ->get(['id', 'name', 'outlet_id']),
+                ->get(['id', 'name', 'outlet_id', 'type']),
             'reportCurrentSalesmanId' => $user?->role === 'sales'
                 ? Salesman::where('user_id', $user->id)->value('id')
                 : null,
@@ -239,7 +237,6 @@ class LaporanController extends Controller
             'customer',
             'outlet',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
         ]);
@@ -384,7 +381,7 @@ class LaporanController extends Controller
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'scope' => 'required|in:pusat,cabang,semua',
-            'filter_type' => 'nullable|in:cabang,agen,canvas',
+            'filter_type' => 'nullable|in:cabang,agen',
             'outlet_id' => 'nullable|integer|exists:outlets,id',
             'target_id' => 'nullable|integer',
             'salesman_id' => 'nullable|integer|exists:salesmans,id',
@@ -421,7 +418,6 @@ class LaporanController extends Controller
                 abort_unless($filterType !== null, 422, 'Jenis penjualan pusat wajib dipilih.');
                 $targetModel = match ($filterType) {
                     'agen' => Agent::where('is_active', true),
-                    'canvas' => Canvas::where('is_active', true),
                     'cabang' => Outlet::branches(),
                     default => null,
                 };
@@ -484,7 +480,6 @@ class LaporanController extends Controller
                 ? null
                 : match ($filterType) {
                     'agen' => Agent::whereKey($targetId)->value('name'),
-                    'canvas' => Canvas::whereKey($targetId)->value('name'),
                     'cabang' => Outlet::withTrashed()->whereKey($targetId)->value('name'),
                     default => null,
                 };

@@ -26,13 +26,13 @@
                 </div>
             @endif
 
-            {{-- Cabang and Sales intentionally come before Agen / User and Canvas. --}}
+            {{-- Cabang and Sales intentionally come before Agen / User and Sales Canvas. --}}
             <div class="row">
                 @foreach([
                     'branch' => ['label' => 'Cabang', 'color' => 'yellow', 'icon' => 'fa-building'],
-                    'sales' => ['label' => 'Sales', 'color' => 'purple', 'icon' => 'fa-user'],
+                    'sales' => ['label' => 'Sales Motoris', 'color' => 'purple', 'icon' => 'fa-user'],
                     'agent' => ['label' => 'Agen / User', 'color' => 'green', 'icon' => 'fa-users'],
-                    'canvas' => ['label' => 'Canvas', 'color' => 'aqua', 'icon' => 'fa-truck'],
+                    'canvas' => ['label' => 'Sales Canvas', 'color' => 'aqua', 'icon' => 'fa-truck'],
                 ] as $group => $meta)
                     @php
                         $card = $distributionDashboard['cards'][$group] ?? ['sales' => 0, 'receivable' => 0];
@@ -54,9 +54,9 @@
             <div class="row">
                 @foreach([
                     'branch' => 'Cabang',
-                    'sales' => 'Sales',
+                    'sales' => 'Sales Motoris',
                     'agent' => 'Agen / User',
-                    'canvas' => 'Canvas',
+                    'canvas' => 'Sales Canvas',
                 ] as $group => $label)
                     <div class="col-md-6">
                         <div class="box box-default">

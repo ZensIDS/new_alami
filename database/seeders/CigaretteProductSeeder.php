@@ -85,7 +85,7 @@ class CigaretteProductSeeder extends Seeder
             [
                 'code' => 'ALM-MTH-12',
                 'name' => 'ALAMI Menthol',
-                'desc' => 'Varian menthol untuk agen, canvas, dan cabang.',
+                'desc' => 'Varian menthol untuk agen / user, sales canvas, dan cabang.',
                 'harga_beli' => 19000,
                 'harga_jual' => 23500,
                 'min_stock' => 120,

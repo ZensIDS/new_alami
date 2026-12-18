@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\WarehousePenjualanRequest;
 use App\Models\Account;
 use App\Models\Agent;
-use App\Models\Canvas;
 use App\Models\Outlet;
 use App\Models\OwnerStock;
 use App\Models\Penjualan;
@@ -77,7 +76,6 @@ class PenjualanController extends Controller
             'salesman',
             'outlet',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
             'paymentTransaction',
@@ -109,7 +107,6 @@ class PenjualanController extends Controller
             'selectedBuyerId' => $filterState['buyerId'],
             'buyerTypeOptions' => [
                 'agent' => 'Agen / User',
-                'canvas' => 'Canvas',
                 'outlet' => 'Cabang',
                 'toko' => 'Toko',
             ],
@@ -399,7 +396,7 @@ class PenjualanController extends Controller
         $this->ensurePenjualanAccess();
 
         $request->validate([
-            'buyer_type' => 'required|in:agent,canvas,outlet,toko',
+            'buyer_type' => 'required|in:agent,outlet,toko',
             'buyer_id' => 'required|integer',
             'product_id' => 'required|integer|exists:products,id',
         ]);
@@ -432,7 +429,7 @@ class PenjualanController extends Controller
         $this->ensurePenjualanAccess();
 
         $validated = $request->validate([
-            'buyer_type' => 'required|in:agent,canvas,outlet,toko',
+            'buyer_type' => 'required|in:agent,outlet,toko',
             'buyer_id' => 'required|integer',
             'sale_date' => 'nullable|date',
             'exclude_id' => 'nullable|integer',
@@ -457,7 +454,6 @@ class PenjualanController extends Controller
             'items.product',
             'operator',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'paymentTransaction',
         ]);
@@ -603,7 +599,6 @@ class PenjualanController extends Controller
             'outlet',
             'salesman',
             'agent',
-            'canvasBuyer',
             'outletBuyer',
             'tokoBuyer',
             'transaction.payment',
@@ -724,7 +719,6 @@ class PenjualanController extends Controller
         $converter = app(ProductUnitConverter::class);
         $unitChannel = $this->warehouseSaleUnitChannel();
         $agents = Agent::where('is_active', true)->orderBy('name')->get();
-        $canvases = Canvas::where('is_active', true)->orderBy('name')->get();
         $outlets = Outlet::branches()->orderBy('name')->get();
         $shops = Outlet::shops()->orderBy('name')->get();
         $products = Product::with(['stocks' => function ($query) {
@@ -772,7 +766,6 @@ class PenjualanController extends Controller
             'code' => $penjualan?->code ?? $this->generateWarehouseSaleCode(),
             'saleDate' => ($penjualan?->sale_date ?? now())->format('Y-m-d'),
             'agents' => $agents,
-            'canvases' => $canvases,
             'outlets' => $outlets,
             'shops' => $shops,
             'products' => $products,
@@ -790,7 +783,6 @@ class PenjualanController extends Controller
             'calculatedOldDebt' => $penjualan ? $this->balanceService->calculatedOldDebt($penjualan) : 0,
             'oldDebtByBuyer' => $this->oldDebtByBuyer([
                 ['type' => 'agent', 'models' => $agents],
-                ['type' => 'canvas', 'models' => $canvases],
                 ['type' => 'outlet', 'models' => $outlets],
                 ['type' => 'toko', 'models' => $shops],
             ], $penjualan),
@@ -887,7 +879,6 @@ class PenjualanController extends Controller
             'code' => $penjualan?->code ?? $this->generateBranchSaleCode(),
             'saleDate' => ($penjualan?->sale_date ?? now())->format('Y-m-d'),
             'agents' => collect(),
-            'canvases' => collect(),
             'outlets' => $outlets,
             'oldDebtByBuyer' => $oldDebtByBuyer,
             'products' => $products,
@@ -978,7 +969,6 @@ class PenjualanController extends Controller
     {
         return [
             'agent' => Agent::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'code' => $item->code])->values()->all(),
-            'canvas' => Canvas::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'code' => $item->code])->values()->all(),
             'outlet' => Outlet::branches()->orderBy('name')->get(['id', 'name'])->map(fn ($item) => ['id' => $item->id, 'name' => $item->name])->values()->all(),
             'toko' => Outlet::shops()->orderBy('name')->get(['id', 'name'])->map(fn ($item) => ['id' => $item->id, 'name' => $item->name])->values()->all(),
         ];
@@ -1018,7 +1008,6 @@ class PenjualanController extends Controller
     {
         return (int) match ($request->buyer_type) {
             'agent' => $request->agent_id,
-            'canvas' => $request->canvas_id,
             'outlet' => $request->outlet_target_id,
             'toko' => $request->toko_id,
         };

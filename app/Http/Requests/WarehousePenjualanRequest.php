@@ -57,9 +57,8 @@ class WarehousePenjualanRequest extends FormRequest
         return [
             'offline_client_id' => 'nullable|string|max:100',
             'sale_date' => 'required|date',
-            'buyer_type' => $isBranchSale ? 'required|in:toko' : 'required|in:agent,canvas,outlet,toko',
+            'buyer_type' => $isBranchSale ? 'required|in:toko' : 'required|in:agent,outlet,toko',
             'agent_id' => $isBranchSale ? 'nullable' : 'nullable|required_if:buyer_type,agent|exists:agents,id',
-            'canvas_id' => $isBranchSale ? 'nullable' : 'nullable|required_if:buyer_type,canvas|exists:canvases,id',
             'outlet_target_id' => $isBranchSale
                 ? ['required', Rule::exists('outlets', 'id')->where(fn ($query) => $query->where('jenis_outlet', 'toko'))]
                 : 'nullable|required_if:buyer_type,outlet|exists:outlets,id',
@@ -92,7 +91,6 @@ class WarehousePenjualanRequest extends FormRequest
             'sale_date.required' => 'Tanggal penjualan wajib diisi.',
             'buyer_type.required' => 'Jenis pembeli wajib dipilih.',
             'agent_id.required_if' => 'Agen wajib dipilih.',
-            'canvas_id.required_if' => 'Canvas wajib dipilih.',
             'outlet_target_id.required' => 'Customer/Toko wajib dipilih.',
             'outlet_target_id.required_if' => 'Cabang wajib dipilih.',
             'outlet_target_id.exists' => 'Customer/Toko tidak valid.',

@@ -72,23 +72,24 @@ class DashboardController extends Controller
     }
 
     /**
-     * Build the four distribution summaries used by the dashboard. Sales are
-     * grouped by the transaction's buyer type, while Sales is grouped by the
-     * presence of a salesman. Receivables are calculated from the remaining
+     * Build the four distribution summaries used by the dashboard. Agent and
+     * branch are grouped by the transaction's buyer type, while Sales Motoris
+     * and Sales Canvas are grouped by the salesman's type. Receivables are calculated from the remaining
      * balance after the recorded payment transaction.
      */
     private function distributionDashboardData(): array
     {
         $monthStart = now()->startOfMonth();
         $chartStart = $monthStart->copy()->subMonths(5);
-        $sales = Penjualan::with('paymentTransaction')->get();
+        $sales = Penjualan::with(['paymentTransaction', 'salesman:id,type'])->get();
         $chartSales = $sales->filter(fn ($sale) => $sale->sale_date && $sale->sale_date->gte($chartStart));
 
         $groups = [
-            'canvas' => fn ($sale) => $sale->buyer_type === 'canvas',
+            // Sales Canvas dan Sales Motoris sama-sama menjual lewat salesman; dibedakan dari jenisnya.
+            'canvas' => fn ($sale) => $sale->salesman_id && $sale->salesman?->type === 'canvas',
             'agent' => fn ($sale) => $sale->buyer_type === 'agent',
             'branch' => fn ($sale) => $sale->buyer_type === 'outlet',
-            'sales' => fn ($sale) => (bool) $sale->salesman_id,
+            'sales' => fn ($sale) => $sale->salesman_id && $sale->salesman?->type !== 'canvas',
         ];
 
         $cards = [];

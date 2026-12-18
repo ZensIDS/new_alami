@@ -1,6 +1,6 @@
 # Todolist Revisi
 
-Status: **belum ada yang dikerjakan.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
+Status: **Tahap 1 sudah dikerjakan (belum diuji di server); Tahap 2–6 belum.** Dikerjakan per tahap setelah diminta. Setiap selesai tahap, yang dikirim hanya file yang berubah/baru beserta path-nya (bukan zip, bukan ditempel di chat).
 
 Dasar analisis: `app/`, `database/`, `resources/`, `routes/`, `config/`, service worker, antrean offline, ikon, dan log. Belum ada yang dijalankan.
 
@@ -26,13 +26,14 @@ Sudah lengkap. Template `rekap_stok_harian.xlsx` memang tidak ada, jadi rekap st
 
 ## Tahap 1 — Rekap stok harian: error 500 dan format A4
 
-- [ ] Buat rekap stok langsung dari kode, tanpa template (menghilangkan error 500)
-- [ ] Susun ulang layout agar rapi di A4: ukuran kertas, orientasi, fit lebar 1 halaman, header berulang
-- [ ] Uji: tanpa data, produk sedikit, produk banyak
+- [x] Buat rekap stok langsung dari kode, tanpa template (menghilangkan error 500)
+- [x] Susun ulang layout agar rapi di A4: ukuran kertas, orientasi, fit lebar 1 halaman, header berulang
+  - Excel: tiap 4 produk = 1 sheet ("Rekap Stok 1", "Rekap Stok 2", ...), A4 landscape, fit 1 halaman lebar, baris header berulang; ringkasan stok di sheet terakhir ("Ringkasan Stok", A4 portrait)
+- [ ] Uji: tanpa data, produk sedikit, produk banyak (perlu dijalankan di server; kode sudah menangani ketiganya)
 
 **Keputusan:** A4 landscape, tersedia Excel dan PDF. Bentuk tabel tetap, maksimal 4 produk per halaman (lanjut ke halaman berikutnya, header dan nama customer PO diulang).
 
-- [ ] Tambah export PDF dan tombolnya
+- [x] Tambah export PDF dan tombolnya (tombol "Export PDF" di Data Stok, route `laporan.stock.pdf`)
 
 Path:
 - `app/Exports/StockExport.php`
@@ -182,4 +183,4 @@ Path:
 
 ## Urutan pengerjaan
 
-Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah bisa dikerjakan.
+Tahap 0 → 1 → 2 → 3 → 4 → 5 → 6. Semua tahap sudah bisa dikerjakan.

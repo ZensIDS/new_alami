@@ -130,6 +130,9 @@
                                 <button type="submit" class="btn btn-sm btn-success">
                                     <i class="fa fa-file-excel-o"></i> Export Rekap Stok
                                 </button>
+                                <button type="submit" class="btn btn-sm btn-danger" formaction="{{ route('laporan.stock.pdf') }}" formtarget="_blank">
+                                    <i class="fa fa-file-pdf-o"></i> Export PDF
+                                </button>
                             </form>
 
                             <div class="stock-category-filter">

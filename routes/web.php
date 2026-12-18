@@ -200,6 +200,7 @@ Route::middleware(['role:po|finance|leader-cabang|admin-gudang|admin-cabang|staf
     Route::get('/laporan/penjualan-kasir', [LaporanController::class, 'exportPenjualanKasir'])->name('laporan.penjualan-kasir');
     Route::get('/laporan/penjualan-supplier', [LaporanController::class, 'exportPenjualanSupplier'])->name('laporan.penjualan-supplier');
     Route::get('/laporan/stock', [LaporanController::class, 'exportStock'])->name('laporan.stock');
+    Route::get('/laporan/stock/pdf', [LaporanController::class, 'exportStockPdf'])->name('laporan.stock.pdf');
     Route::get('/laporan/pengeluaran', [LaporanController::class, 'exportPengeluaran'])->name('laporan.pengeluaran');
     Route::get('/laporan/labarugi', [LaporanController::class, 'exportLabaRugi'])->name('laporan.labarugi');
 

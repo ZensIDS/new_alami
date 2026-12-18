@@ -568,6 +568,34 @@ class LaporanController extends Controller
 
     public function exportStock(Request $request)
     {
+        [$mulai, $selesai] = $this->stockExportRange($request);
+        $settings = json_decode(Storage::disk('public')->get('settings.json'), true) ?? [];
+        $outputPath = tempnam(sys_get_temp_dir(), 'rekap-stok-');
+        abort_unless($outputPath !== false, 500, 'File sementara export stok tidak dapat dibuat.');
+
+        (new StockExport($mulai, $selesai, $settings))->store($outputPath);
+
+        return response()->download(
+            $outputPath,
+            'rekap_stok_harian-'.$mulai.'-'.$selesai.'.xlsx'
+        )->deleteFileAfterSend(true);
+    }
+
+    public function exportStockPdf(Request $request)
+    {
+        [$mulai, $selesai] = $this->stockExportRange($request);
+        $settings = json_decode(Storage::disk('public')->get('settings.json'), true) ?? [];
+
+        $exporter = new StockExport($mulai, $selesai, $settings);
+        $data = $exporter->data();
+
+        return Pdf::loadView('exports.pdf.rekap-stok-harian', compact('data', 'exporter', 'settings'))
+            ->setPaper('a4', 'landscape')
+            ->stream('rekap_stok_harian-'.$mulai.'-'.$selesai.'.pdf');
+    }
+
+    protected function stockExportRange(Request $request): array
+    {
         $request->validate([
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
@@ -581,16 +609,7 @@ class LaporanController extends Controller
             [$mulai, $selesai] = [$selesai, $mulai];
         }
 
-        $settings = json_decode(Storage::disk('public')->get('settings.json'), true) ?? [];
-        $outputPath = tempnam(sys_get_temp_dir(), 'rekap-stok-');
-        abort_unless($outputPath !== false, 500, 'File sementara export stok tidak dapat dibuat.');
-
-        (new StockExport($mulai, $selesai, $settings))->store($outputPath);
-
-        return response()->download(
-            $outputPath,
-            'rekap_stok_harian-'.$mulai.'-'.$selesai.'.xlsx'
-        )->deleteFileAfterSend(true);
+        return [$mulai, $selesai];
     }
 
     public function exportPengeluaran()

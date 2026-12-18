@@ -14,14 +14,27 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
-use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
+/**
+ * Rekap stok harian.
+ *
+ * Dibuat langsung dari kode (tanpa file template). Tabel utama berisi
+ * Customer PO x produk (3 satuan per produk), maksimal 4 produk per halaman
+ * cetak (A4 landscape): tiap 4 produk menjadi satu sheet, dan tiap sheet
+ * mengulang kolom No + Customer PO serta baris header. Ringkasan stok (stok awal, produksi, retur, total, penjualan,
+ * sisa stok) ada di sheet terakhir.
+ */
 class StockExport
 {
+    public const PRODUCTS_PER_PAGE = 4;
+
     protected string $dateFrom;
 
     protected string $dateTo;
@@ -35,29 +48,349 @@ class StockExport
         $this->settings = $settings;
     }
 
+    /**
+     * Data siap pakai untuk Excel maupun PDF.
+     *
+     * @return array{products: array, rows: array, chunks: array, summary: array, sections: array, period: string, settings: array}
+     */
+    public function data(): array
+    {
+        $data = $this->buildData();
+        $products = $data['products'];
+
+        $chunks = [];
+        foreach (array_chunk($products, self::PRODUCTS_PER_PAGE, true) as $chunkProducts) {
+            $chunks[] = array_values($chunkProducts);
+        }
+
+        return [
+            'products' => $products,
+            'rows' => $data['rows'],
+            'chunks' => $chunks,
+            'summary' => $data['summary'],
+            'sections' => $this->buildSections($products, $data['summary']),
+            'period' => $this->periodLabel(),
+            'dateLabel' => $this->dateLabel(),
+            'settings' => $this->settings,
+            'hasData' => $data['hasData'],
+        ];
+    }
+
+    /**
+     * Jumlah per satuan (kecil, besar, terbesar) sebuah produk.
+     */
+    public function quantitiesFor(Product $product, float $qty): array
+    {
+        return $this->equivalentQuantities($product, $qty);
+    }
+
     public function store(string $outputPath): string
     {
-        $templatePath = base_path('rekap_stok_harian.xlsx');
-        abort_unless(is_file($templatePath), 500, 'Template rekap stok harian tidak ditemukan.');
+        $data = $this->data();
 
-        $workbook = IOFactory::load($templatePath);
-        $sheet = $workbook->getSheetByName('Rekap Stok') ?: $workbook->getActiveSheet();
-        $data = $this->buildData();
+        $spreadsheet = new Spreadsheet();
 
-        $this->prepareProductColumns($sheet, $data['products']);
-        $totalRow = $this->prepareCustomerRows($sheet, $data['rows']);
-        $this->writeHeader($sheet, $data['products']);
-        $this->writeRows($sheet, $data['products'], $data['rows'], $totalRow);
-        $this->writePeriodAndCompany($sheet, $data['products']);
-        $this->styleTable($sheet, $data['products'], $totalRow);
-        $this->writeStockSummary($sheet, $data['products'], $totalRow, $data['summary']);
+        $chunks = $data['chunks'] === [] ? [[]] : $data['chunks'];
+        $totalParts = count($chunks);
+        foreach ($chunks as $index => $chunkProducts) {
+            $sheet = $index === 0 ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
+            $sheet->setTitle($totalParts > 1 ? 'Rekap Stok '.($index + 1) : 'Rekap Stok');
+            $this->buildMainSheet($sheet, $data, $chunkProducts, $index + 1, $totalParts);
+        }
 
-        $writer = new Xlsx($workbook);
-        $writer->setPreCalculateFormulas(true);
+        $summarySheet = $spreadsheet->createSheet();
+        $summarySheet->setTitle('Ringkasan Stok');
+        $this->buildSummarySheet($summarySheet, $data);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $writer = new Xlsx($spreadsheet);
         $writer->save($outputPath);
+        $spreadsheet->disconnectWorksheets();
 
         return $outputPath;
     }
+
+    // ------------------------------------------------------------------
+    // Sheet 1: Customer PO x produk
+    // ------------------------------------------------------------------
+
+    protected function buildMainSheet(Worksheet $sheet, array $data, array $products, int $part, int $totalParts): void
+    {
+        $rows = $data['rows'];
+        $productCount = count($products);
+        $lastColumnIndex = max(3, 2 + ($productCount * 3));
+        $lastColumn = Coordinate::stringFromColumnIndex($lastColumnIndex);
+
+        $this->writeCompanyHeader($sheet, $data, $lastColumn, $part, $totalParts);
+
+        // Baris header tabel: 6 (nama produk) dan 7 (satuan). Data mulai baris 8.
+        $headerTop = 6;
+        $headerBottom = 7;
+        $firstDataRow = 8;
+
+        $sheet->setCellValue('A'.$headerTop, 'No');
+        $sheet->mergeCells('A'.$headerTop.':A'.$headerBottom);
+        $sheet->setCellValue('B'.$headerTop, 'Customer PO');
+        $sheet->mergeCells('B'.$headerTop.':B'.$headerBottom);
+
+        if ($productCount === 0) {
+            $sheet->setCellValue('C'.$headerTop, 'Tidak ada data');
+            $sheet->mergeCells('C'.$headerTop.':C'.$headerBottom);
+            $sheet->getStyle('A'.$headerTop.':C'.$headerBottom)->applyFromArray($this->headerStyle());
+            $sheet->setCellValue('A'.$firstDataRow, 'Tidak ada data stok pada periode yang dipilih.');
+            $sheet->mergeCells('A'.$firstDataRow.':C'.$firstDataRow);
+            $sheet->getStyle('A'.$firstDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $this->applyPageSetup($sheet, $lastColumnIndex, $headerTop, $headerBottom);
+
+            return;
+        }
+
+        foreach ($products as $index => $product) {
+            $start = 3 + ($index * 3);
+            $startColumn = Coordinate::stringFromColumnIndex($start);
+            $endColumn = Coordinate::stringFromColumnIndex($start + 2);
+
+            $sheet->setCellValue($startColumn.$headerTop, $product->name);
+            $sheet->mergeCells($startColumn.$headerTop.':'.$endColumn.$headerTop);
+            $sheet->setCellValue($startColumn.$headerBottom, $product->satuan ?: 'PCS');
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($start + 1).$headerBottom, $product->satuan_besar ?: '-');
+            $sheet->setCellValue($endColumn.$headerBottom, $product->satuan_terbesar ?: '-');
+        }
+
+        $rowNumber = $firstDataRow;
+        foreach ($rows as $index => $row) {
+            $sheet->setCellValue('A'.$rowNumber, $index + 1);
+            $sheet->setCellValue('B'.$rowNumber, $row['name']);
+
+            foreach ($products as $productIndex => $product) {
+                $values = $this->equivalentQuantities($product, (float) ($row['quantities'][$product->id] ?? 0));
+                $start = 3 + ($productIndex * 3);
+                foreach ($values as $offset => $value) {
+                    $sheet->setCellValue(Coordinate::stringFromColumnIndex($start + $offset).$rowNumber, $value);
+                }
+            }
+            $rowNumber++;
+        }
+
+        $lastDataRow = $rowNumber - 1;
+        $totalRow = $rowNumber;
+        $sheet->setCellValue('A'.$totalRow, 'TOTAL');
+        $sheet->mergeCells('A'.$totalRow.':B'.$totalRow);
+        for ($column = 3; $column <= $lastColumnIndex; $column++) {
+            $letter = Coordinate::stringFromColumnIndex($column);
+            $sheet->setCellValue($letter.$totalRow, '=SUM('.$letter.$firstDataRow.':'.$letter.$lastDataRow.')');
+        }
+
+        $sheet->getStyle('A'.$headerTop.':'.$lastColumn.$headerBottom)->applyFromArray($this->headerStyle());
+        $sheet->getStyle('A'.$firstDataRow.':'.$lastColumn.$totalRow)->applyFromArray([
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getStyle('A'.$firstDataRow.':A'.$lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('B'.$firstDataRow.':B'.$lastDataRow)->getAlignment()->setWrapText(true);
+        $sheet->getStyle('C'.$firstDataRow.':'.$lastColumn.$totalRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle('C'.$firstDataRow.':'.$lastColumn.$totalRow)->getNumberFormat()->setFormatCode('#,##0.##');
+        $sheet->getStyle('A'.$totalRow.':'.$lastColumn.$totalRow)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']],
+        ]);
+
+        $sheet->getColumnDimension('A')->setWidth(5);
+        $sheet->getColumnDimension('B')->setWidth(28);
+        for ($column = 3; $column <= $lastColumnIndex; $column++) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($column))->setWidth(11);
+        }
+
+        $sheet->freezePane('C'.$firstDataRow);
+        $this->applyPageSetup($sheet, $lastColumnIndex, $headerTop, $headerBottom);
+    }
+
+    protected function writeCompanyHeader(Worksheet $sheet, array $data, string $lastColumn, int $part, int $totalParts): void
+    {
+        $settings = $data['settings'];
+
+        $lines = [
+            [1, $settings['name'] ?? 'NAMA PERUSAHAAN', ['font' => ['bold' => true, 'size' => 14]]],
+            [2, (string) ($settings['address'] ?? ''), ['font' => ['size' => 9]]],
+            [3, trim((string) ($settings['telp'] ?? '')) !== '' ? 'Telp: '.$settings['telp'] : '', ['font' => ['size' => 9]]],
+            [4, 'REKAP STOK HARIAN', ['font' => ['bold' => true, 'size' => 12]]],
+            [5, 'Periode: '.$data['period'].($totalParts > 1 ? '   |   Bagian '.$part.' dari '.$totalParts : ''), ['font' => ['size' => 10]]],
+        ];
+
+        foreach ($lines as [$row, $text, $style]) {
+            $sheet->setCellValue('A'.$row, $text);
+            $sheet->mergeCells('A'.$row.':'.$lastColumn.$row);
+            $style['alignment'] = ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER];
+            $sheet->getStyle('A'.$row)->applyFromArray($style);
+        }
+    }
+
+    protected function applyPageSetup(Worksheet $sheet, int $lastColumnIndex, int $headerTop, int $headerBottom): void
+    {
+        $setup = $sheet->getPageSetup();
+        $setup->setPaperSize(PageSetup::PAPERSIZE_A4);
+        $setup->setOrientation(PageSetup::ORIENTATION_LANDSCAPE);
+        // Maksimal 4 produk per sheet = 14 kolom, selalu muat 1 halaman lebar.
+        $setup->setFitToPage(true);
+        $setup->setFitToWidth(1);
+        $setup->setFitToHeight(0);
+        $setup->setHorizontalCentered(true);
+        $setup->setRowsToRepeatAtTopByStartAndEnd($headerTop, $headerBottom);
+
+        $margins = $sheet->getPageMargins();
+        $margins->setTop(0.5);
+        $margins->setBottom(0.5);
+        $margins->setLeft(0.4);
+        $margins->setRight(0.4);
+
+        $sheet->getHeaderFooter()->setOddFooter('&LRekap Stok Harian&CHalaman &P dari &N&R&D');
+    }
+
+    protected function headerStyle(): array
+    {
+        return [
+            'font' => ['bold' => true],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EAF7']],
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Sheet 2: ringkasan stok
+    // ------------------------------------------------------------------
+
+    protected function buildSummarySheet(Worksheet $sheet, array $data): void
+    {
+        $settings = $data['settings'];
+        $sheet->setCellValue('A1', $settings['name'] ?? 'NAMA PERUSAHAAN');
+        $sheet->mergeCells('A1:F1');
+        $sheet->getStyle('A1')->applyFromArray(['font' => ['bold' => true, 'size' => 14], 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER]]);
+        $sheet->setCellValue('A2', 'RINGKASAN STOK HARIAN');
+        $sheet->mergeCells('A2:F2');
+        $sheet->getStyle('A2')->applyFromArray(['font' => ['bold' => true, 'size' => 12], 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER]]);
+        $sheet->setCellValue('A3', $data['dateLabel']);
+        $sheet->mergeCells('A3:F3');
+        $sheet->getStyle('A3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $headerRow = 5;
+        foreach (['Keterangan', 'Produk', 'Satuan Kecil', 'Satuan Besar', 'Satuan Terbesar', 'Satuan'] as $i => $title) {
+            $sheet->setCellValueByColumnAndRow($i + 1, $headerRow, $title);
+        }
+        $sheet->getStyle('A'.$headerRow.':F'.$headerRow)->applyFromArray($this->headerStyle());
+
+        if (! $data['hasData'] || $data['products'] === []) {
+            $sheet->setCellValue('A'.($headerRow + 1), 'Tidak ada data stok pada periode yang dipilih.');
+            $sheet->mergeCells('A'.($headerRow + 1).':F'.($headerRow + 1));
+            $sheet->getStyle('A'.($headerRow + 1))->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        } else {
+            $row = $headerRow + 1;
+            foreach ($data['sections'] as $section) {
+                $sectionStart = $row;
+                foreach ($section['items'] as $item) {
+                    $sheet->setCellValue('A'.$row, $row === $sectionStart ? $section['label'] : '');
+                    $sheet->setCellValue('B'.$row, $item['product']->name);
+                    $sheet->setCellValue('C'.$row, $item['values'][0]);
+                    $sheet->setCellValue('D'.$row, $item['values'][1]);
+                    $sheet->setCellValue('E'.$row, $item['values'][2]);
+                    $sheet->setCellValue('F'.$row, $item['units']);
+                    $row++;
+                }
+                if ($row - 1 > $sectionStart) {
+                    $sheet->mergeCells('A'.$sectionStart.':A'.($row - 1));
+                }
+                // Garis tebal pemisah antar bagian.
+                $sheet->getStyle('A'.$sectionStart.':F'.($row - 1))->getBorders()->getOutline()->setBorderStyle(Border::BORDER_MEDIUM);
+            }
+
+            $last = $row - 1;
+            $sheet->getStyle('A'.($headerRow + 1).':F'.$last)->applyFromArray([
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle('A'.($headerRow + 1).':A'.$last)->applyFromArray([
+                'font' => ['bold' => true],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle('C'.($headerRow + 1).':E'.$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle('C'.($headerRow + 1).':E'.$last)->getNumberFormat()->setFormatCode('#,##0.##');
+            $sheet->getStyle('F'.($headerRow + 1).':F'.$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        }
+
+        foreach (['A' => 14, 'B' => 30, 'C' => 13, 'D' => 13, 'E' => 15, 'F' => 20] as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+
+        $setup = $sheet->getPageSetup();
+        $setup->setPaperSize(PageSetup::PAPERSIZE_A4);
+        $setup->setOrientation(PageSetup::ORIENTATION_PORTRAIT);
+        $setup->setFitToPage(true);
+        $setup->setFitToWidth(1);
+        $setup->setFitToHeight(0);
+        $setup->setRowsToRepeatAtTopByStartAndEnd($headerRow, $headerRow);
+        $sheet->getPageMargins()->setLeft(0.5)->setRight(0.5);
+        $sheet->getHeaderFooter()->setOddFooter('&LRingkasan Stok&CHalaman &P dari &N&R&D');
+    }
+
+    /**
+     * Susun bagian ringkasan: Stok Awal, Produksi, Retur, Total, Penjualan, Sisa Stok.
+     */
+    protected function buildSections(array $products, array $summary): array
+    {
+        $labels = [
+            'stok_awal' => 'Stok Awal',
+            'produksi' => 'Produksi',
+            'retur' => 'Retur',
+            'total' => 'Total',
+            'penjualan' => 'Penjualan',
+            'sisa' => 'Sisa Stok',
+        ];
+
+        $sections = [];
+        foreach ($labels as $key => $label) {
+            $items = [];
+            foreach ($products as $product) {
+                $row = $summary[$product->id] ?? ['stok_awal' => 0, 'produksi' => 0, 'retur' => 0, 'penjualan' => 0];
+                $total = $row['stok_awal'] + $row['produksi'] + $row['retur'];
+                $qty = match ($key) {
+                    'total' => $total,
+                    'sisa' => $total - $row['penjualan'],
+                    default => $row[$key],
+                };
+
+                $items[] = [
+                    'product' => $product,
+                    'values' => $this->equivalentQuantities($product, (float) $qty),
+                    'units' => ($product->satuan ?: 'PCS').' / '.($product->satuan_besar ?: '-').' / '.($product->satuan_terbesar ?: '-'),
+                ];
+            }
+            $sections[] = ['key' => $key, 'label' => $label, 'items' => $items];
+        }
+
+        return $sections;
+    }
+
+    protected function periodLabel(): string
+    {
+        return Carbon::parse($this->dateFrom)->format('d/m/Y').' s/d '.Carbon::parse($this->dateTo)->format('d/m/Y');
+    }
+
+    protected function dateLabel(): string
+    {
+        $from = Carbon::parse($this->dateFrom)->locale('id');
+        $to = Carbon::parse($this->dateTo)->locale('id');
+        $label = $from->translatedFormat('d F Y').' '.mb_strtoupper($from->translatedFormat('l'), 'UTF-8');
+        if (! $from->isSameDay($to)) {
+            $label .= ' s/d '.$to->translatedFormat('d F Y').' '.mb_strtoupper($to->translatedFormat('l'), 'UTF-8');
+        }
+
+        return $label;
+    }
+
+    // ------------------------------------------------------------------
+    // Pengambilan data (logika tidak berubah dari versi sebelumnya)
+    // ------------------------------------------------------------------
 
     protected function buildData(): array
     {
@@ -87,7 +420,9 @@ class StockExport
             $productionByProduct[$product->id] = ($productionByProduct[$product->id] ?? 0) + $qty;
         }
 
-        if ($products === []) {
+        $hasData = $products !== [];
+
+        if (! $hasData) {
             Product::orderBy('name')->get()->each(function (Product $product) use (&$products) {
                 $products[$product->id] = $product;
             });
@@ -111,215 +446,8 @@ class StockExport
             'products' => $products,
             'rows' => $rows,
             'summary' => $this->buildStockSummary($products, $productionByProduct),
+            'hasData' => $hasData,
         ];
-    }
-
-    protected function prepareProductColumns($sheet, array $products): void
-    {
-        $templateProductCount = 5;
-        $productCount = max(1, count($products));
-
-        for ($index = 0; $index < $templateProductCount; $index++) {
-            $start = 3 + ($index * 3);
-            $end = $start + 2;
-            $range = Coordinate::stringFromColumnIndex($start).'5:'.Coordinate::stringFromColumnIndex($end).'5';
-            if (in_array($range, $sheet->getMergeCells(), true)) {
-                $sheet->unmergeCells($range);
-            }
-        }
-
-        if ($productCount > $templateProductCount) {
-            $sheet->insertNewColumnBefore('R', ($productCount - $templateProductCount) * 3);
-        }
-
-        // The template also contains the old summary area to the right of the
-        // customer table. It is rendered below the table now, so remove every
-        // column after the last product instead of leaving an empty tail.
-        $removeFromIndex = 3 + ($productCount * 3);
-        $highestColumnIndex = Coordinate::columnIndexFromString($sheet->getHighestColumn());
-        if ($highestColumnIndex >= $removeFromIndex) {
-            $sheet->removeColumn(
-                Coordinate::stringFromColumnIndex($removeFromIndex),
-                $highestColumnIndex - $removeFromIndex + 1
-            );
-        }
-    }
-
-    protected function prepareCustomerRows($sheet, array $rows): int
-    {
-        if (in_array('A56:B56', $sheet->getMergeCells(), true)) {
-            $sheet->unmergeCells('A56:B56');
-        }
-
-        $templateRowCount = 49;
-        $rowCount = max(1, count($rows));
-        if ($rowCount > $templateRowCount) {
-            $sheet->insertNewRowBefore(56, $rowCount - $templateRowCount);
-        } elseif ($rowCount < $templateRowCount) {
-            $sheet->removeRow(7 + $rowCount, $templateRowCount - $rowCount);
-        }
-
-        return 7 + $rowCount;
-    }
-
-    protected function writeHeader($sheet, array $products): void
-    {
-        foreach ($products as $index => $product) {
-            $start = 3 + ($index * 3);
-            $end = $start + 2;
-            $startColumn = Coordinate::stringFromColumnIndex($start);
-            $endColumn = Coordinate::stringFromColumnIndex($end);
-
-            $sheet->setCellValue($startColumn.'5', $product->name);
-            $sheet->mergeCells($startColumn.'5:'.$endColumn.'5');
-            $sheet->setCellValue($startColumn.'6', $product->satuan ?: 'PCS');
-            $sheet->setCellValue(Coordinate::stringFromColumnIndex($start + 1).'6', $product->satuan_besar ?: '-');
-            $sheet->setCellValue($endColumn.'6', $product->satuan_terbesar ?: '-');
-        }
-    }
-
-    protected function writeRows($sheet, array $products, array $rows, int $totalRow): void
-    {
-        $lastProductColumn = Coordinate::stringFromColumnIndex(2 + (count($products) * 3));
-
-        foreach ($rows as $rowIndex => $row) {
-            $excelRow = 7 + $rowIndex;
-            $sheet->setCellValue('A'.$excelRow, $rowIndex + 1);
-            $sheet->setCellValue('B'.$excelRow, $row['name']);
-
-            foreach ($products as $productIndex => $product) {
-                $qty = (float) ($row['quantities'][$product->id] ?? 0);
-                $values = $this->equivalentQuantities($product, $qty);
-                $start = 3 + ($productIndex * 3);
-
-                foreach ($values as $offset => $value) {
-                    $sheet->setCellValueByColumnAndRow($start + $offset, $excelRow, $value);
-                }
-            }
-        }
-
-        $sheet->setCellValue('A'.$totalRow, 'TOTAL');
-        $sheet->mergeCells('A'.$totalRow.':B'.$totalRow);
-        for ($column = 3; $column <= 2 + (count($products) * 3); $column++) {
-            $letter = Coordinate::stringFromColumnIndex($column);
-            $sheet->setCellValue($letter.$totalRow, '=SUM('.$letter.'7:'.$letter.($totalRow - 1).')');
-        }
-
-        $sheet->setAutoFilter('A6:'.$lastProductColumn.($totalRow - 1));
-        $sheet->freezePane('C7');
-    }
-
-    protected function writeStockSummary($sheet, array $products, int $totalRow, array $summary): void
-    {
-        $summaryHeaderRow = $totalRow + 4;
-        $unitsRow = $summaryHeaderRow + 3;
-        $firstDataRow = $unitsRow + 1;
-
-        if ($products === []) {
-            $sheet->setCellValue('B'.$summaryHeaderRow, 'Tidak ada data stok pada periode yang dipilih.');
-            $sheet->mergeCells('B'.$summaryHeaderRow.':E'.$summaryHeaderRow);
-            $sheet->getStyle('B'.$summaryHeaderRow.':E'.$summaryHeaderRow)->applyFromArray([
-                'font' => ['bold' => true],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
-            ]);
-
-            return;
-        }
-
-        $from = Carbon::parse($this->dateFrom)->locale('id');
-        $to = Carbon::parse($this->dateTo)->locale('id');
-        $dateLabel = $from->translatedFormat('d F Y').' '.mb_strtoupper($from->translatedFormat('l'), 'UTF-8');
-        if (! $from->isSameDay($to)) {
-            $dateLabel .= ' s/d '.$to->translatedFormat('d F Y').' '.mb_strtoupper($to->translatedFormat('l'), 'UTF-8');
-        }
-
-        $sheet->setCellValue('B'.$summaryHeaderRow, $dateLabel);
-        $sheet->mergeCells('B'.$summaryHeaderRow.':E'.$summaryHeaderRow);
-
-        $firstProduct = $products[0];
-        $sheet->setCellValue('C'.$unitsRow, $firstProduct->satuan ?: 'Pack');
-        $sheet->setCellValue('D'.$unitsRow, $firstProduct->satuan_besar ?: 'Slop');
-        $sheet->setCellValue('E'.$unitsRow, $firstProduct->satuan_terbesar ?: 'Ball');
-
-        $sections = ['Stok Awal', 'Produksi', 'Retur', 'Total', 'Penjualan', 'Sisa Stok'];
-        $sectionRows = [];
-        $row = $firstDataRow;
-        foreach ($sections as $section) {
-            foreach ($products as $productIndex => $product) {
-                $sheet->setCellValue('A'.$row, $productIndex === 0 ? $section : '');
-                $sheet->setCellValue('B'.$row, $product->name);
-                $sectionRows[$section][$productIndex] = $row;
-
-                if ($section === 'Produksi') {
-                    $startColumn = 3 + ($productIndex * 3);
-                    for ($offset = 0; $offset < 3; $offset++) {
-                        $sourceColumn = Coordinate::stringFromColumnIndex($startColumn + $offset);
-                        $summaryColumn = Coordinate::stringFromColumnIndex(3 + $offset);
-                        $sheet->setCellValue($summaryColumn.$row, '='.$sourceColumn.$totalRow);
-                    }
-                }
-
-                if (in_array($section, ['Stok Awal', 'Retur', 'Penjualan'], true)) {
-                    $values = $this->equivalentQuantities(
-                        $product,
-                        (float) ($summary[$product->id][strtolower(str_replace(' ', '_', $section))] ?? 0)
-                    );
-                    $this->writeSummaryValues($sheet, $row, $values);
-                }
-
-                $row++;
-            }
-        }
-
-        foreach ($products as $productIndex => $product) {
-            $openingRow = $sectionRows['Stok Awal'][$productIndex];
-            $productionRow = $sectionRows['Produksi'][$productIndex];
-            $returnRow = $sectionRows['Retur'][$productIndex];
-            $totalProductRow = $sectionRows['Total'][$productIndex];
-            $salesRow = $sectionRows['Penjualan'][$productIndex];
-            $closingRow = $sectionRows['Sisa Stok'][$productIndex];
-
-            for ($offset = 0; $offset < 3; $offset++) {
-                $column = Coordinate::stringFromColumnIndex(3 + $offset);
-                $sheet->setCellValue(
-                    $column.$totalProductRow,
-                    '='.$column.$openingRow.'+'.$column.$productionRow.'+'.$column.$returnRow
-                );
-                $sheet->setCellValue(
-                    $column.$closingRow,
-                    '='.$column.$totalProductRow.'-'.$column.$salesRow
-                );
-            }
-        }
-
-        $lastSummaryRow = $row - 1;
-        $sheet->getStyle('A'.$summaryHeaderRow.':E'.$summaryHeaderRow)->applyFromArray([
-            'font' => ['bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EAF7']],
-        ]);
-        $sheet->getStyle('A'.$unitsRow.':E'.$unitsRow)->applyFromArray([
-            'font' => ['bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EAF7']],
-        ]);
-        $sheet->getStyle('A'.$firstDataRow.':E'.$lastSummaryRow)->applyFromArray([
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-        ]);
-        $sheet->getStyle('A'.$firstDataRow.':A'.$lastSummaryRow)->getFont()->setBold(true);
-        $sheet->getStyle('C'.$firstDataRow.':E'.$lastSummaryRow)
-            ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-
-        // Keep the summary aligned with the first three unit columns of the
-        // customer table, even when the report contains more products.
-        $sheet->getColumnDimension('A')->setWidth(12);
-        $sheet->getColumnDimension('B')->setWidth(24);
-        foreach (['C', 'D', 'E'] as $column) {
-            $sheet->getColumnDimension($column)->setWidth(12);
-        }
     }
 
     protected function buildStockSummary(array $products, array $productionByProduct): array
@@ -495,58 +623,6 @@ class StockExport
     protected function movementReferenceKey(StockMovement $movement): string
     {
         return (string) $movement->reference_type.'|'.(int) $movement->reference_id.'|'.(int) $movement->product_id;
-    }
-
-    protected function writeSummaryValues($sheet, int $row, array $values): void
-    {
-        foreach ($values as $offset => $value) {
-            $sheet->setCellValueByColumnAndRow(3 + $offset, $row, $value);
-        }
-    }
-
-    protected function writePeriodAndCompany($sheet, array $products): void
-    {
-        $companyName = $this->settings['name'] ?? 'NAMA PERUSAHAAN';
-        $address = $this->settings['address'] ?? '';
-        $phone = $this->settings['telp'] ?? '';
-        $sheet->setCellValue('A1', trim($companyName."\n".$address."\n".$phone));
-        $sheet->getStyle('A1')->getAlignment()->setWrapText(true);
-
-        $lastColumn = Coordinate::stringFromColumnIndex(2 + (count($products) * 3));
-        $periodRange = 'A4:'.$lastColumn.'4';
-        if (in_array($periodRange, $sheet->getMergeCells(), true)) {
-            $sheet->unmergeCells($periodRange);
-        }
-        $sheet->mergeCells($periodRange);
-        $sheet->setCellValue('A4', 'Periode: '.Carbon::parse($this->dateFrom)->format('d/m/Y').' s/d '.Carbon::parse($this->dateTo)->format('d/m/Y'));
-        $sheet->getStyle('A4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('A4')->getFont()->setBold(true);
-    }
-
-    protected function styleTable($sheet, array $products, int $totalRow): void
-    {
-        $lastColumn = Coordinate::stringFromColumnIndex(2 + (count($products) * 3));
-        $sheet->getStyle('A5:'.$lastColumn.'6')->applyFromArray([
-            'font' => ['bold' => true],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EAF7']],
-        ]);
-        $sheet->getStyle('A7:'.$lastColumn.$totalRow)->applyFromArray([
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-        ]);
-        $sheet->getStyle('A'.$totalRow.':'.$lastColumn.$totalRow)->getFont()->setBold(true);
-        $sheet->getStyle('A'.$totalRow.':'.$lastColumn.$totalRow)->getFill()->setFillType(Fill::FILL_SOLID);
-        $sheet->getStyle('A'.$totalRow.':'.$lastColumn.$totalRow)->getFill()->getStartColor()->setRGB('FFF2CC');
-
-        $sheet->getColumnDimension('A')->setWidth(6);
-        $sheet->getColumnDimension('B')->setWidth(24);
-        for ($column = 3; $column <= 2 + (count($products) * 3); $column++) {
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($column))->setWidth(12);
-        }
-        $sheet->getStyle('A:'.$lastColumn)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle('A:A')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('C:'.$lastColumn)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
     }
 
     protected function equivalentQuantities(Product $product, float $qty): array
